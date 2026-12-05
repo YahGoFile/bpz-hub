@@ -5,6 +5,7 @@ import {
   formatBytes,
   formatCount,
   formatDelta,
+  plural,
   percent,
   sizeParts,
   timeAgo,
@@ -56,5 +57,14 @@ describe("paths and numbers", () => {
     expect(percent(50, 200)).toBe(25);
     expect(percent(5, 0)).toBe(0);
     expect(percent(300, 200)).toBe(100);
+  });
+});
+
+describe("plural", () => {
+  it("uses the right word for one and many", () => {
+    expect(plural(1, "file")).toBe("1 file");
+    expect(plural(0, "file")).toBe("0 files");
+    expect(plural(1204, "folder")).toBe("1,204 folders");
+    expect(plural(2, "copy", "copies")).toBe("2 copies");
   });
 });

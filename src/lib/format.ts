@@ -96,3 +96,8 @@ export function percent(part: number, whole: number): number {
   }
   return Math.min(100, Math.max(0, (part / whole) * 100));
 }
+
+/** "1 file", "3 files", "1,204 folders". Pass the plural when it isn't just +s. */
+export function plural(count: number, one: string, many = `${one}s`): string {
+  return `${formatCount(count)} ${count === 1 ? one : many}`;
+}

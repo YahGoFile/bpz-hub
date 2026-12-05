@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { CalendarClock, RotateCcw, Search, Trash2 } from "lucide-react";
 import { BigNumber, Button, Card, Checkbox, Chip, Dialog, Skeleton, StateMessage } from "../../components/ui";
 import { toast } from "../../components/toasts";
-import { formatBytes, formatDate, sizeParts, timeAgo } from "../../lib/format";
+import { formatBytes, formatDate, plural, sizeParts, timeAgo } from "../../lib/format";
 import { api } from "./api";
 import { CategoryIcon } from "./categoryIcon";
 import { filterBin, type BinFilter, type BinSort } from "./recycleFilter";
@@ -107,7 +107,7 @@ export function RecycleBinView() {
           <span className="label-caps">In the Recycle Bin</span>
           <BigNumber {...sizeParts(bin.summary.bytes)} />
           <p className="text-[13px] text-mute">
-            {bin.summary.items} items{bin.drives.length > 1 ? ` on ${bin.drives.map((d) => d.drive).join(" and ")}` : ""}
+            {plural(bin.summary.items, "item")}{bin.drives.length > 1 ? ` on ${bin.drives.map((d) => d.drive).join(" and ")}` : ""}
           </p>
         </Card>
         <Card highlighted className="gap-2">
@@ -116,7 +116,7 @@ export function RecycleBinView() {
             <span className="num text-[44px]">{sizeParts(bin.summary.olderThan30DaysBytes).value}</span>
             <span className="unit !text-hi-mute">{sizeParts(bin.summary.olderThan30DaysBytes).unit}</span>
           </div>
-          <p className="text-[13px] text-hi-mute">{bin.summary.olderThan30DaysItems} items you probably won't miss.</p>
+          <p className="text-[13px] text-hi-mute">{plural(bin.summary.olderThan30DaysItems, "item")} you probably won't miss.</p>
           <Button look="onHighlight" size="s" className="self-start" disabled={oldItems.length === 0} onClick={() => setConfirm({ kind: "delete", items: oldItems })}>
             Clear these
           </Button>

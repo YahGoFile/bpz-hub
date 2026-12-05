@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { HardDrive, Info, Play, RefreshCw, Square } from "lucide-react";
 import { BigNumber, Button, Card, Chip, ProgressBar, Skeleton, StateMessage, Tabs, type TabItem } from "../../components/ui";
-import { formatBytes, formatDelta, sizeParts, timeAgo } from "../../lib/format";
+import { formatBytes, formatDelta, plural, sizeParts, timeAgo } from "../../lib/format";
 import { isPreview } from "./api";
 import { useSpaceFinder, type Tab } from "./store";
 import { ScanProgressCard } from "./ScanProgressCard";
@@ -88,8 +88,8 @@ export function SpaceFinderPage() {
                 }`}
               >
                 <HardDrive size={18} className={on ? "text-acc" : "text-mute"} />
-                <span className="flex flex-col leading-tight">
-                  <b className="text-[13px] font-semibold">
+                <span className="flex flex-col leading-tight max-w-[200px]">
+                  <b className="text-[13px] font-semibold truncate">
                     {driveName(d.root)} {d.label && <span className="font-normal text-mute">{d.label}</span>}
                   </b>
                   <small className="font-mono text-[11px] text-mute">
@@ -181,8 +181,8 @@ export function SpaceFinderPage() {
                 {s.bin.summary.items === 0
                   ? "Empty. Nice."
                   : s.bin.summary.olderThan30DaysBytes > 0
-                    ? `${s.bin.summary.items} items · ${formatBytes(s.bin.summary.olderThan30DaysBytes)} deleted over a month ago`
-                    : `${s.bin.summary.items} items, all deleted in the last month`}
+                    ? `${plural(s.bin.summary.items, "item")} · ${formatBytes(s.bin.summary.olderThan30DaysBytes)} deleted over a month ago`
+                    : s.bin.summary.items === 1 ? "1 item, deleted in the last month" : `${plural(s.bin.summary.items, "item")}, all deleted in the last month`}
               </p>
               <Button size="s" className="self-start" onClick={() => s.setTab("bin")}>
                 Open

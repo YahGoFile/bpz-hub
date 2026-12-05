@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Lock } from "lucide-react";
-import { formatBytes, percent } from "../../lib/format";
+import { formatBytes, formatCount, percent, plural } from "../../lib/format";
 import { squarify } from "./squarify";
 import type { FileEntry, NodeView } from "./types";
 
@@ -29,10 +29,10 @@ export function blocksFor(folder: NodeView): Block[] {
   const loose = folder.ownSize - bigTotal;
   const looseCount = folder.ownFiles - folder.bigFiles.length;
   if (loose > 0 && looseCount > 0) {
-    blocks.push({ kind: "loose", name: `${looseCount} other files here`, size: loose, count: looseCount });
+    blocks.push({ kind: "loose", name: looseCount === 1 ? "1 other file here" : `${formatCount(looseCount)} other files here`, size: loose, count: looseCount });
   }
   if (folder.foldedSize > 0) {
-    blocks.push({ kind: "folded", name: `${folder.foldedCount} small folders`, size: folder.foldedSize, count: folder.foldedCount });
+    blocks.push({ kind: "folded", name: plural(folder.foldedCount, "small folder"), size: folder.foldedSize, count: folder.foldedCount });
   }
   return blocks;
 }

@@ -34,7 +34,8 @@ export function QuickWins() {
 
   // Safe items start ticked; "review" items are the user's call.
   useEffect(() => {
-    setPicked(new Set(wins.filter((w) => w.rule.safety === "safe").map((w) => w.rule.id)));
+    // Admin ones too are left to the user, so a normal clean never pops up a Windows prompt.
+    setPicked(new Set(wins.filter((w) => w.rule.safety === "safe" && !w.rule.admin).map((w) => w.rule.id)));
   }, [wins]);
 
   const groups = useMemo(() => {

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ChevronRight, ExternalLink, Folder, FolderOpen, Lock, Trash2 } from "lucide-react";
 import { BigNumber, Button, Card, Chip, Dialog, ProgressBar } from "../../components/ui";
 import { toast } from "../../components/toasts";
-import { formatBytes, formatCount, percent, sizeParts, timeAgo } from "../../lib/format";
+import { formatBytes, percent, plural, sizeParts, timeAgo } from "../../lib/format";
 import { api } from "./api";
 import { isProtectedPath } from "./protect";
 import { useSpaceFinder } from "./store";
@@ -101,7 +101,7 @@ export function MapView() {
           <p className="text-[13px] text-mute">
             {selected
               ? `${percent(selected.size, folder.size).toFixed(1)}% of ${folder.name.replace(/\\$/, "")}`
-              : `${formatCount(folder.files)} files in ${formatCount(folder.dirs)} folders · changed ${timeAgo(folder.newest, nowSecs)}`}
+              : `${plural(folder.files, "file")} in ${plural(folder.dirs, "folder")} · changed ${timeAgo(folder.newest, nowSecs)}`}
           </p>
           <div className="flex flex-wrap gap-2">
             {selected?.kind === "folder" && !selected.denied && (

@@ -94,6 +94,10 @@ export const useSpaceFinder = create<State>((set, get) => ({
   dupesError: null,
 
   async loadStart() {
+    // Already loading or loaded (React runs effects twice in development).
+    if (get().drivesState === "loading" || get().drivesState === "done") {
+      return;
+    }
     set({ drivesState: "loading", drivesError: null });
     try {
       const [drives, status] = await Promise.all([api.drives(), api.status()]);

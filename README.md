@@ -31,6 +31,8 @@ cargo test --workspace
 cargo check -p bpz-storage --features win-typecheck   # type-checks the Windows-only code
 ```
 
+`tests/e2e/e2e_space_finder.py` drives the real built app (Linux, tauri-driver + WebKitWebDriver) through scan, Quick wins with Undo, duplicates and the map, checking the results on disk.
+
 ## Still to check on the real PC
 - Every path in `crates/storage/rules/cleanup_rules.json` exists where expected (Standards: paths are checked on the PC, not guessed).
 - Scan speed and memory on C: and D:.
