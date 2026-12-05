@@ -1,0 +1,78 @@
+/* Themes (values recorded in the vault: Preferences/UI Style.md).
+   Ice is the default. Switch with <html data-theme="...">. */
+:root,
+[data-theme="ice"] {
+  --bg: #080b10;
+  --side: #0b0f15;
+  --card: #10151d;
+  --raised: #161c26;
+  --hover: #1c2431;
+  --inset: #0c1017;
+  --line: #1f2834;
+  --line2: #2e3a4a;
+  --ink: #eef3f8;
+  --mute: #8592a3;
+  --faint: #556173;
+  --acc: #22d3ee;
+  --on: #031016;
+  --acc2: #7c8cff;
+  --hi-ink: #031016;
+  --hi-mute: #0e4652;
+  --good: #3ddc84;
+  --warn: #ffb020;
+  --bad: #ff4d5e;
+  --grid: #18202b;
+}
+
+[data-theme="redline"] {
+  --bg: #0a0a0c;
+  --side: #0e0e11;
+  --card: #141417;
+  --raised: #1b1b20;
+  --hover: #222228;
+  --inset: #0f0f12;
+  --line: #26262c;
+  --line2: #3a3a42;
+  --ink: #f4f4f5;
+  --mute: #8b8b94;
+  --faint: #5a5a63;
+  --acc: #ff1f45;
+  --on: #ffffff;
+  --acc2: #a9b0bc;
+  --hi-ink: #ffffff;
+  --hi-mute: #ffd0d8;
+  --good: #3ddc84;
+  --warn: #ffb020;
+  --bad: #ff3b3b;
+  --grid: #1f1f25;
+}
+
+[data-theme="mono"] {
+  --bg: #09090a;
+  --side: #0c0c0d;
+  --card: #141414;
+  --raised: #1c1c1c;
+  --hover: #232323;
+  --inset: #0f0f0f;
+  --line: #262626;
+  --line2: #3a3a3a;
+  --ink: #f5f5f5;
+  --mute: #8e8e8e;
+  --faint: #5c5c5c;
+  --acc: #f5f5f5;
+  --on: #0a0a0a;
+  --acc2: #a3a3a3;
+  --hi-ink: #0a0a0a;
+  --hi-mute: #5c5c5c;
+  --good: #e5e5e5;
+  --warn: #a3a3a3;
+  --bad: #ffffff;
+  --grid: #1f1f1f;
+}
+
+:root {
+  --soft: color-mix(in srgb, var(--acc) 14%, transparent);
+  --good-soft: color-mix(in srgb, var(--good) 14%, transparent);
+  --warn-soft: color-mix(in srgb, var(--warn) 14%, transparent);
+  --bad-soft: color-mix(in srgb, var(--bad) 14%, transparent);
+}

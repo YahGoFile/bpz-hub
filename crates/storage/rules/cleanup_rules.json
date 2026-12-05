@@ -1,0 +1,244 @@
+{
+  "version": 1,
+  "note": "Paths must be checked on the real PC before a rule ships (see Standards). {fivem} = %LOCALAPPDATA%\\FiveM\\FiveM.app, {steam} = every Steam library folder, {locallow} = %USERPROFILE%\\AppData\\LocalLow. '*' matches part of a folder name.",
+  "rules": [
+    {
+      "id": "fivem-cache",
+      "name": "FiveM server downloads",
+      "group": "FiveM",
+      "safety": "safe",
+      "paths": ["{fivem}\\data\\cache", "{fivem}\\data\\server-cache", "{fivem}\\data\\server-cache-priv"],
+      "keepNames": ["game-storage"],
+      "what": "Files FiveM downloaded from servers you've joined (cars, maps, clothes).",
+      "after": "FiveM downloads what it needs again next time you join. Your GTA game files (game-storage) are never touched.",
+      "closeFirst": "FiveM"
+    },
+    {
+      "id": "fivem-crashes",
+      "name": "Old FiveM crash dumps",
+      "group": "FiveM",
+      "safety": "safe",
+      "paths": ["{fivem}\\crashes"],
+      "minAgeDays": 7,
+      "what": "Crash dumps older than a week. Crash doctor only needs the recent ones.",
+      "after": "Nothing changes in game."
+    },
+    {
+      "id": "fivem-logs",
+      "name": "Old FiveM logs",
+      "group": "FiveM",
+      "safety": "safe",
+      "paths": ["{fivem}\\logs"],
+      "minAgeDays": 7,
+      "what": "FiveM log files older than a week.",
+      "after": "Nothing changes in game."
+    },
+    {
+      "id": "nvidia-shader-cache",
+      "name": "NVIDIA shader cache",
+      "group": "Shader caches",
+      "safety": "review",
+      "paths": ["%LOCALAPPDATA%\\NVIDIA\\DXCache", "%LOCALAPPDATA%\\NVIDIA\\GLCache", "{locallow}\\NVIDIA\\PerDriverVersion\\DXCache"],
+      "what": "Shaders your NVIDIA driver compiled for your games.",
+      "after": "Games rebuild them, so the first few minutes of each game may stutter. Worth it after a driver update, otherwise only if you need the space.",
+      "closeFirst": "your games"
+    },
+    {
+      "id": "directx-shader-cache",
+      "name": "DirectX shader cache",
+      "group": "Shader caches",
+      "safety": "review",
+      "paths": ["%LOCALAPPDATA%\\D3DSCache"],
+      "what": "Shaders Windows' DirectX keeps for games and apps.",
+      "after": "Rebuilt automatically. First launch of some games may be slower."
+    },
+    {
+      "id": "amd-shader-cache",
+      "name": "AMD shader cache",
+      "group": "Shader caches",
+      "safety": "review",
+      "paths": ["%LOCALAPPDATA%\\AMD\\DxCache", "%LOCALAPPDATA%\\AMD\\DxcCache", "%LOCALAPPDATA%\\AMD\\VkCache"],
+      "what": "Shaders an AMD driver compiled (left over if you used an AMD card before).",
+      "after": "Rebuilt automatically if needed."
+    },
+    {
+      "id": "steam-shader-cache",
+      "name": "Steam shader pre-caches",
+      "group": "Games",
+      "safety": "review",
+      "paths": ["{steam}\\steamapps\\shadercache"],
+      "what": "Shaders Steam downloads for each game, including games you've uninstalled.",
+      "after": "Steam downloads them again for installed games. Some games compile shaders on first launch.",
+      "closeFirst": "Steam"
+    },
+    {
+      "id": "steam-leftovers",
+      "name": "Steam temp files",
+      "group": "Games",
+      "safety": "safe",
+      "paths": ["{steam}\\steamapps\\temp"],
+      "minAgeDays": 1,
+      "what": "Leftovers from finished Steam updates.",
+      "after": "Nothing changes.",
+      "closeFirst": "Steam"
+    },
+    {
+      "id": "epic-webcache",
+      "name": "Epic Games Launcher cache",
+      "group": "Games",
+      "safety": "safe",
+      "paths": ["%LOCALAPPDATA%\\EpicGamesLauncher\\Saved\\webcache*"],
+      "what": "The Epic launcher's store and web page cache.",
+      "after": "The launcher opens a little slower once.",
+      "closeFirst": "the Epic Games Launcher"
+    },
+    {
+      "id": "windows-temp-user",
+      "name": "Your temp files",
+      "group": "Windows",
+      "safety": "safe",
+      "paths": ["%TEMP%"],
+      "minAgeDays": 2,
+      "what": "Temporary files apps left behind, older than 2 days.",
+      "after": "Nothing changes. Files in use right now are skipped."
+    },
+    {
+      "id": "windows-temp-system",
+      "name": "Windows temp files",
+      "group": "Windows",
+      "safety": "safe",
+      "admin": true,
+      "paths": ["%windir%\\Temp"],
+      "minAgeDays": 2,
+      "what": "Windows' own temporary files, older than 2 days.",
+      "after": "Nothing changes."
+    },
+    {
+      "id": "windows-update-downloads",
+      "name": "Windows Update downloads",
+      "group": "Windows",
+      "safety": "review",
+      "admin": true,
+      "paths": ["%windir%\\SoftwareDistribution\\Download"],
+      "minAgeDays": 3,
+      "what": "Update files Windows already installed.",
+      "after": "If an update is still installing, Windows downloads it again."
+    },
+    {
+      "id": "crash-dumps",
+      "name": "App crash dumps",
+      "group": "Windows",
+      "safety": "safe",
+      "paths": ["%LOCALAPPDATA%\\CrashDumps"],
+      "minAgeDays": 3,
+      "what": "Memory dumps from apps that crashed.",
+      "after": "Nothing changes. Only useful to app developers."
+    },
+    {
+      "id": "error-reports",
+      "name": "Windows error reports",
+      "group": "Windows",
+      "safety": "safe",
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportArchive", "%LOCALAPPDATA%\\Microsoft\\Windows\\WER\\ReportQueue"],
+      "what": "Crash reports Windows saved or already sent.",
+      "after": "Nothing changes."
+    },
+    {
+      "id": "nvidia-installers",
+      "name": "NVIDIA driver installer leftovers",
+      "group": "Drivers",
+      "safety": "safe",
+      "paths": ["%SystemDrive%\\NVIDIA"],
+      "what": "Unpacked driver installers NVIDIA leaves at the root of C:.",
+      "after": "Nothing changes. The installed driver isn't affected."
+    },
+    {
+      "id": "discord-cache",
+      "name": "Discord cache",
+      "group": "Apps",
+      "safety": "safe",
+      "paths": ["%APPDATA%\\discord\\Cache", "%APPDATA%\\discord\\Code Cache", "%APPDATA%\\discord\\GPUCache"],
+      "what": "Images and files Discord cached from chats.",
+      "after": "Discord loads images again as you scroll. Anything in use while Discord is open is skipped.",
+      "closeFirst": "Discord"
+    },
+    {
+      "id": "chrome-cache",
+      "name": "Chrome cache",
+      "group": "Apps",
+      "safety": "safe",
+      "paths": ["%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Cache", "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\Code Cache", "%LOCALAPPDATA%\\Google\\Chrome\\User Data\\*\\GPUCache"],
+      "what": "Website files Chrome cached. Passwords, history and logins are not touched.",
+      "after": "Sites load a little slower the first time.",
+      "closeFirst": "Chrome"
+    },
+    {
+      "id": "edge-cache",
+      "name": "Edge cache",
+      "group": "Apps",
+      "safety": "safe",
+      "paths": ["%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Cache", "%LOCALAPPDATA%\\Microsoft\\Edge\\User Data\\*\\Code Cache"],
+      "what": "Website files Edge cached. Passwords, history and logins are not touched.",
+      "after": "Sites load a little slower the first time.",
+      "closeFirst": "Edge"
+    },
+    {
+      "id": "old-installers",
+      "name": "Old installers in Downloads",
+      "group": "Downloads",
+      "safety": "review",
+      "paths": ["%USERPROFILE%\\Downloads"],
+      "extensions": ["exe", "msi", "msix", "msixbundle"],
+      "minAgeDays": 30,
+      "what": "Setup files you downloaded more than a month ago. The programs stay installed.",
+      "after": "If you need one again, download it again."
+    },
+    {
+      "id": "old-zips",
+      "name": "Old zip files in Downloads",
+      "group": "Downloads",
+      "safety": "review",
+      "paths": ["%USERPROFILE%\\Downloads"],
+      "extensions": ["zip", "rar", "7z"],
+      "minAgeDays": 60,
+      "what": "Zip files downloaded more than 2 months ago (usually already unpacked).",
+      "after": "Check the list first: keep anything you haven't unpacked."
+    },
+    {
+      "id": "dev-caches",
+      "name": "npm and pip caches",
+      "group": "Dev",
+      "safety": "review",
+      "paths": ["%LOCALAPPDATA%\\npm-cache", "%LOCALAPPDATA%\\pip\\cache"],
+      "what": "Package download caches from coding tools.",
+      "after": "Packages download again the next time a project installs them."
+    },
+    {
+      "id": "hibernation-file",
+      "name": "Hibernation file",
+      "group": "Windows",
+      "safety": "info",
+      "paths": ["%SystemDrive%\\hiberfil.sys"],
+      "what": "Windows uses it for Fast Startup and hibernate.",
+      "after": "BPZ Hub leaves it alone: turning hibernation off slows down startup."
+    },
+    {
+      "id": "page-file",
+      "name": "Page file",
+      "group": "Windows",
+      "safety": "info",
+      "paths": ["%SystemDrive%\\pagefile.sys"],
+      "what": "Extra memory Windows uses when RAM fills up. Games need it.",
+      "after": "BPZ Hub leaves it alone. Windows sizes it automatically."
+    },
+    {
+      "id": "windows-old",
+      "name": "Previous Windows install",
+      "group": "Windows",
+      "safety": "info",
+      "paths": ["%SystemDrive%\\Windows.old"],
+      "what": "Your old Windows, kept after a big update so you can go back.",
+      "after": "Windows deletes it by itself after 10 days. To remove it sooner, use Windows' Disk Cleanup (Clean up system files)."
+    }
+  ]
+}
