@@ -34,15 +34,34 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Front-end tests and type check
+        shell: bash
         run: |
-          npm test
-          npm run typecheck
+          set -o pipefail
+          npm test 2>&1 | tee -a ci.log
+          npm run typecheck 2>&1 | tee -a ci.log
 
       - name: Rust tests (on real Windows)
-        run: cargo test --workspace
+        shell: bash
+        run: |
+          set -o pipefail
+          cargo test --workspace 2>&1 | tee -a ci.log
 
       - name: Build installer
-        run: npm run tauri build
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run tauri build 2>&1 | tee -a ci.log
+
+      # If anything fails, the log is published as the "ci-log" release so it
+      # can be read without signing in to GitHub.
+      - name: Publish the log when something failed
+        if: failure()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete ci-log --yes --cleanup-tag 2>$null
+          gh release create ci-log ci.log --title "Last failed build log" --notes "From $env:GITHUB_SHA" --prerelease
 
       - name: Publish "latest" release
         shell: pwsh

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Cpu, HardDrive, MemoryStick } from "lucide-react";
+import { Cpu, HardDrive, MemoryStick, MonitorCog, Radio } from "lucide-react";
 import { formatBytes } from "../lib/format";
 import { api } from "../features/space-finder/api";
 import type { DriveInfo } from "../features/space-finder/types";
@@ -15,7 +15,7 @@ function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; va
   );
 }
 
-/** Always-visible live numbers. GPU, temps, ping and volume join when those sections are built. */
+/** Always-visible live numbers: CPU, RAM, GPU, server ping, C: free. */
 export function StatusBar() {
   const snapshot = useSystemSnapshot();
   const [system, setSystem] = useState<DriveInfo | null>(null);
@@ -38,6 +38,12 @@ export function StatusBar() {
         label="RAM"
         value={snapshot ? `${(snapshot.ramUsed / 1e9).toFixed(1)} / ${Math.round(snapshot.ramTotal / 1e9)} GB` : "…"}
       />
+      {snapshot?.gpu !== null && snapshot?.gpu !== undefined && (
+        <Stat icon={<MonitorCog size={12} />} label="GPU" value={`${Math.round(snapshot.gpu)}%${snapshot.gpuTemp ? ` · ${Math.round(snapshot.gpuTemp)} °C` : ""}`} />
+      )}
+      {snapshot?.serverOnline !== null && snapshot?.serverOnline !== undefined && (
+        <Stat icon={<Radio size={12} />} label="SERVER" value={snapshot.serverOnline ? `${snapshot.serverPing ? Math.round(snapshot.serverPing) : "–"} ms` : "offline"} />
+      )}
       {system && <Stat icon={<HardDrive size={12} />} label={system.root.replace(/\\$/, "")} value={`${formatBytes(system.free)} free`} />}
       <span className="flex-1" />
       <span>{clock.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).toLowerCase()}</span>

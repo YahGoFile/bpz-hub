@@ -1,12 +1,21 @@
 import { useEffect } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { isTauri } from "../lib/tauri";
+import { toast } from "../components/toasts";
+import { AudioPage } from "../features/audio/AudioPage";
+import { FivemPage } from "../features/fivem/FivemPage";
+import { GamesPage } from "../features/games/GamesPage";
+import type { HubEvent } from "../features/hub/types";
+import { NetworkPage } from "../features/network/NetworkPage";
+import { PcStatsPage } from "../features/pc-stats/PcStatsPage";
+import { RaceReady } from "../features/fivem/RaceReady";
 import { Toaster } from "../components/toasts";
 import { HomePage } from "../features/home/HomePage";
 import { OptimizePage } from "../features/optimize/OptimizePage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { useApp } from "./appStore";
 import { CommandPalette } from "./CommandPalette";
-import { ComingSoon } from "./ComingSoon";
-import { ROUTES, routeById } from "./routes";
+import { ROUTES } from "./routes";
 import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
@@ -43,14 +52,24 @@ function Page() {
       return <OptimizePage />;
     case "settings":
       return <SettingsPage />;
-    default:
-      return <ComingSoon route={routeById(route)} />;
+    case "games":
+      return <GamesPage />;
+    case "fivem":
+      return <FivemPage />;
+    case "pc-stats":
+      return <PcStatsPage />;
+    case "network":
+      return <NetworkPage />;
+    case "audio":
+      return <AudioPage />;
   }
 }
 
 export function Shell() {
   const collapsed = useApp((s) => s.collapsed);
   const route = useApp((s) => s.route);
+  const raceOpen = useApp((s) => s.raceOpen);
+  const setRace = useApp((s) => s.setRace);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -59,7 +78,15 @@ export function Shell() {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Alerts from the background watcher (server back, crew joined, ping spike, hot GPU).
+    let unlisten: (() => void) | undefined;
+    if (isTauri()) {
+      void listen<HubEvent>("hub-event", (e) => toast({ tone: e.payload.tone, title: e.payload.title, ...(e.payload.body ? { body: e.payload.body } : {}) })).then((u) => (unlisten = u));
+    }
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      unlisten?.();
+    };
   }, []);
 
   return (
@@ -75,6 +102,7 @@ export function Shell() {
       </main>
       <StatusBar />
       <CommandPalette />
+      <RaceReady open={raceOpen} onClose={() => setRace(false)} />
       <Toaster />
     </div>
   );

@@ -76,26 +76,35 @@ body {
   }
 }
 
-/* Small uppercase tracked label used above every big number. */
-.label-caps {
-  font: 600 11px/1.3 var(--font-sans);
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--mute);
-}
+/* In the components layer so Tailwind classes (text-*) can override them. */
+@layer components {
+  /* Small uppercase tracked label used above every big number. */
+  .label-caps {
+    font: 600 11px/1.3 var(--font-sans);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--mute);
+  }
 
-.num {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 0.96;
-}
+  .num {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 0.96;
+  }
 
-.unit {
-  font: 600 18px var(--font-display);
-  letter-spacing: 0.02em;
-  color: var(--mute);
-  margin-left: 4px;
+  .unit {
+    font: 600 18px var(--font-display);
+    letter-spacing: 0.02em;
+    color: var(--mute);
+    margin-left: 4px;
+  }
+
+  /* On highlighted (accent) cards, small labels and units use the matching ink. */
+  [data-highlight] .label-caps,
+  [data-highlight] .unit {
+    color: var(--hi-mute);
+  }
 }
 
 .scroll-thin {

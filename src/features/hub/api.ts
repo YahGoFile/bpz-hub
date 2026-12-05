@@ -1,0 +1,143 @@
+import { call, channel, isTauri } from "../../lib/tauri";
+import { createHubMock } from "./mock";
+import type * as T from "./types";
+
+/** Everything the hub screens ask the backend for. */
+export interface HubApi {
+  settings(): Promise<T.HubSettings>;
+  saveSettings(settings: T.HubSettings): Promise<void>;
+
+  games(): Promise<T.Game[]>;
+  cover(path: string): Promise<string>;
+  launch(id: string): Promise<void>;
+  openFolder(id: string): Promise<void>;
+  addGame(exe: string, name: string | null): Promise<void>;
+  removeGame(id: string): Promise<void>;
+  pick(crewOn: number, seed: number): Promise<T.Pick | null>;
+  setProfile(id: string, profile: T.GameProfile): Promise<void>;
+  activeSession(): Promise<T.ActiveSession | null>;
+
+  raceCheck(): Promise<T.Check[]>;
+  raceGo(): Promise<T.ActiveSession>;
+  raceUndo(): Promise<string[]>;
+
+  fivem(utcOffset: number): Promise<T.FivemOverview>;
+  fivemRefresh(): Promise<T.ServerStatus>;
+  fivemSetServer(input: string): Promise<T.ServerStatus>;
+  fivemJoin(): Promise<void>;
+  fivemLaunch(): Promise<void>;
+  mods(): Promise<T.ModsOverview>;
+  modToggle(id: string, enabled: boolean): Promise<void>;
+  modSetSave(name: string, ids: string[]): Promise<T.ModSets>;
+  modSetDelete(name: string): Promise<T.ModSets>;
+  modSetApply(name: string): Promise<string[]>;
+  modsRestore(ids: string[]): Promise<void>;
+  crashes(): Promise<T.Crashes>;
+  fixPlan(): Promise<string[]>;
+  fixClose(): Promise<number>;
+  gta(): Promise<T.GtaOverview>;
+  gtaApply(preset: string): Promise<number>;
+  gtaRestore(): Promise<void>;
+
+  stats(): Promise<T.StatsSnapshot>;
+  statsHistory(): Promise<T.StatsPoint[]>;
+  bottleneck(): Promise<T.Verdict[]>;
+  gpuCards(): Promise<T.GpuCard[]>;
+  endProcess(pid: number, name: string, force: boolean): Promise<void>;
+
+  connection(): Promise<T.Connection>;
+  speedTest(onProgress: (p: T.SpeedProgress) => void): Promise<T.SpeedResult>;
+  cancelSpeed(): Promise<void>;
+  speedHistory(): Promise<T.SpeedResult[]>;
+  pings(): Promise<T.TargetStatus[]>;
+  setTargets(targets: T.Target[]): Promise<void>;
+  trace(host: string, onHop: (h: T.Hop) => void): Promise<T.TraceResult>;
+
+  audioDevices(): Promise<T.AudioDevice[]>;
+  setDeviceVolume(id: string, volume: number): Promise<void>;
+  setDeviceMute(id: string, muted: boolean): Promise<void>;
+  audioApps(): Promise<T.AppAudio[]>;
+  setAppVolume(pid: number, volume: number): Promise<void>;
+  setAppMute(pid: number, muted: boolean): Promise<void>;
+  micStatus(): Promise<T.MicSetup>;
+  micApply(micName: string, remove: boolean): Promise<void>;
+  audioOpen(target: "sound-settings" | "apo-download" | "vbcable-download" | "apo-configurator"): Promise<void>;
+
+  startupApps(): Promise<T.StartupApp[]>;
+  setStartup(id: string, enabled: boolean): Promise<void>;
+  powerPlans(): Promise<T.PowerPlan[]>;
+  setPower(guid: string): Promise<void>;
+  addUltimate(): Promise<T.PowerPlan[]>;
+}
+
+const tauriHub: HubApi = {
+  settings: () => call("hub_settings"),
+  saveSettings: (settings) => call("hub_save_settings", { settings }),
+
+  games: () => call("games_list"),
+  cover: (path) => call("games_cover", { path }),
+  launch: (id) => call("games_launch", { id }),
+  openFolder: (id) => call("games_open_folder", { id }),
+  addGame: (exe, name) => call("games_add", { exe, name }),
+  removeGame: (id) => call("games_remove", { id }),
+  pick: (crewOn, seed) => call("games_pick", { crewOn, seed }),
+  setProfile: (id, profile) => call("games_set_profile", { id, profile }),
+  activeSession: () => call("games_active"),
+
+  raceCheck: () => call("race_check"),
+  raceGo: () => call("race_go"),
+  raceUndo: () => call("race_undo"),
+
+  fivem: (utcOffset) => call("fivem_overview", { utcOffset }),
+  fivemRefresh: () => call("fivem_refresh"),
+  fivemSetServer: (input) => call("fivem_set_server", { input }),
+  fivemJoin: () => call("fivem_join"),
+  fivemLaunch: () => call("fivem_launch"),
+  mods: () => call("fivem_mods"),
+  modToggle: (id, enabled) => call("fivem_mod_toggle", { id, enabled }),
+  modSetSave: (name, ids) => call("fivem_mod_set_save", { name, ids }),
+  modSetDelete: (name) => call("fivem_mod_set_delete", { name }),
+  modSetApply: (name) => call("fivem_mod_set_apply", { name }),
+  modsRestore: (ids) => call("fivem_mods_restore", { ids }),
+  crashes: () => call("fivem_crashes"),
+  fixPlan: () => call("fivem_fix_plan"),
+  fixClose: () => call("fivem_fix_close"),
+  gta: () => call("fivem_gta"),
+  gtaApply: (preset) => call("fivem_gta_apply", { preset }),
+  gtaRestore: () => call("fivem_gta_restore"),
+
+  stats: () => call("stats_snapshot"),
+  statsHistory: () => call("stats_history"),
+  bottleneck: () => call("stats_bottleneck"),
+  gpuCards: () => call("stats_gpu_cards"),
+  endProcess: (pid, name, force) => call("stats_end_process", { pid, name, force }),
+
+  connection: () => call("net_connection"),
+  speedTest: (onProgress) => call("net_speed_test", { onProgress: channel(onProgress) }),
+  cancelSpeed: () => call("net_cancel_speed"),
+  speedHistory: () => call("net_speed_history"),
+  pings: () => call("net_pings"),
+  setTargets: (targets) => call("net_set_targets", { targets }),
+  trace: (host, onHop) => call("net_trace", { host, onHop: channel(onHop) }),
+
+  audioDevices: () => call("audio_devices"),
+  setDeviceVolume: (id, volume) => call("audio_set_device_volume", { id, volume }),
+  setDeviceMute: (id, muted) => call("audio_set_device_mute", { id, muted }),
+  audioApps: () => call("audio_apps"),
+  setAppVolume: (pid, volume) => call("audio_set_app_volume", { pid, volume }),
+  setAppMute: (pid, muted) => call("audio_set_app_mute", { pid, muted }),
+  micStatus: () => call("audio_mic_status"),
+  micApply: (micName, remove) => call("audio_mic_apply", { micName, remove }),
+  audioOpen: (target) => call("audio_open", { target }),
+
+  startupApps: () => call("opt_startup_list"),
+  setStartup: (id, enabled) => call("opt_startup_set", { id, enabled }),
+  powerPlans: () => call("opt_power_plans"),
+  setPower: (guid) => call("opt_power_set", { guid }),
+  addUltimate: () => call("opt_power_add_ultimate"),
+};
+
+export const hub: HubApi = isTauri() ? tauriHub : createHubMock();
+
+/** Seconds east of UTC, for "next restart" and "your week" in local time. */
+export const utcOffset = () => -new Date().getTimezoneOffset() * 60;

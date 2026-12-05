@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Copy, HardDrive, History, Palette, Search, Sparkles, Trash2, type LucideIcon } from "lucide-react";
+import { Copy, Dices, Flag, Gauge, HardDrive, History, Palette, Play, Rocket, Route, Search, Sparkles, Stethoscope, Trash2, Wrench, type LucideIcon } from "lucide-react";
+import { cleanFivemCache, joinServer } from "../features/fivem/fivemActions";
 import { useSpaceFinder } from "../features/space-finder/store";
 import { useApp, type ThemeId } from "./appStore";
 import { ROUTES } from "./routes";
@@ -32,7 +33,17 @@ export function commandList(): Command[] {
       app.setPalette(false);
     },
   });
+  const page = (route: Parameters<typeof app.go>[0]) => () => app.go(route);
   return [
+    { group: "Actions", title: "Join server", hint: "Open FiveM and join your pinned server", icon: Play, run: () => void joinServer() },
+    { group: "Actions", title: "Get race-ready", hint: "Check and set up the PC for FiveM (undone when GTA closes)", icon: Flag, run: () => app.setRace(true) },
+    { group: "Actions", title: "Clear FiveM cache", hint: "Server downloads only, GTA files stay. Undo for 24 h", icon: Sparkles, run: () => void cleanFivemCache() },
+    { group: "Actions", title: "One-click fix", hint: "FiveM stuck on the Rockstar launcher", icon: Wrench, run: page("fivem") },
+    { group: "Actions", title: "Crash doctor", hint: "Why FiveM crashed and how to fix it", icon: Stethoscope, run: page("fivem") },
+    { group: "Actions", title: "Speed test", hint: "Download, upload and ping", icon: Gauge, run: page("network") },
+    { group: "Actions", title: "Lag finder", hint: "Where your ping comes from", icon: Route, run: page("network") },
+    { group: "Actions", title: "Pick a game for me", hint: "Suggests what to play tonight", icon: Dices, run: page("games") },
+    { group: "Actions", title: "Startup apps", hint: "Turn off apps that slow Windows down", icon: Rocket, run: () => { app.go("optimize"); app.setOptimizeTab("startup"); } },
     {
       group: "Actions",
       title: "Scan a drive",
@@ -60,7 +71,7 @@ export function commandList(): Command[] {
       (route): Command => ({
         group: "Pages",
         title: route.label,
-        hint: route.ready ? route.blurb : `Coming next: ${route.blurb}`,
+        hint: route.blurb,
         icon: route.icon,
         keys: `Ctrl ${route.key}`,
         run: () => app.go(route.id),
@@ -68,6 +79,10 @@ export function commandList(): Command[] {
     ),
     theme("ice", "Ice"),
     theme("redline", "Redline"),
+    theme("vibrant", "Vibrant"),
+    theme("toxic", "Toxic"),
+    theme("ember", "Ember"),
+    theme("violet", "Violet"),
     theme("mono", "Mono"),
   ];
 }

@@ -2,6 +2,8 @@ import { Tabs } from "../../components/ui";
 import { useApp } from "../../app/appStore";
 import { SpaceFinderPage } from "../space-finder/SpaceFinderPage";
 import { useSpaceFinder } from "../space-finder/store";
+import { PowerPlans } from "./PowerPlans";
+import { StartupApps } from "./StartupApps";
 import { UndoHistory } from "./UndoHistory";
 
 export function OptimizePage() {
@@ -12,6 +14,8 @@ export function OptimizePage() {
         <Tabs
           items={[
             { id: "space", label: "Space Finder" },
+            { id: "startup", label: "Startup apps" },
+            { id: "power", label: "Power plan" },
             { id: "history", label: "Undo history" },
           ]}
           value={optimizeTab}
@@ -20,6 +24,10 @@ export function OptimizePage() {
       </div>
       {optimizeTab === "space" ? (
         <SpaceFinderPage />
+      ) : optimizeTab === "startup" ? (
+        <StartupApps />
+      ) : optimizeTab === "power" ? (
+        <PowerPlans />
       ) : (
         <div className="flex flex-col gap-4">
           <div>

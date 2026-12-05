@@ -13,6 +13,7 @@
     "core:window:allow-start-dragging",
     "core:window:allow-is-maximized",
     "opener:default",
-    "opener:allow-reveal-item-in-dir"
+    "opener:allow-reveal-item-in-dir",
+    "dialog:allow-open"
   ]
 }

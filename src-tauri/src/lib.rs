@@ -2,6 +2,7 @@
 //! only wires them up.
 
 pub mod admin_helper;
+mod hub;
 mod paths;
 mod space_finder;
 mod system;
@@ -19,16 +20,76 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
         .manage(space_finder::SpaceFinderState::default())
         .manage(system::SystemState::default())
         .setup(|app| {
             let paths = paths::AppPaths::resolve(app.handle())?;
             space_finder::purge_old_restore_bins(&paths);
+            app.manage(hub::HubState::new(paths.data.clone()));
             app.manage(paths);
+            hub::watcher::start(app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             system::sys_snapshot,
+            hub::hub_settings,
+            hub::hub_save_settings,
+            hub::games::games_list,
+            hub::games::games_cover,
+            hub::games::games_launch,
+            hub::games::games_open_folder,
+            hub::games::games_add,
+            hub::games::games_remove,
+            hub::games::games_pick,
+            hub::games::games_set_profile,
+            hub::games::games_active,
+            hub::race::race_check,
+            hub::race::race_go,
+            hub::race::race_undo,
+            hub::fivem::fivem_overview,
+            hub::fivem::fivem_refresh,
+            hub::fivem::fivem_set_server,
+            hub::fivem::fivem_join,
+            hub::fivem::fivem_launch,
+            hub::fivem::fivem_mods,
+            hub::fivem::fivem_mod_toggle,
+            hub::fivem::fivem_mod_set_save,
+            hub::fivem::fivem_mod_set_delete,
+            hub::fivem::fivem_mod_set_apply,
+            hub::fivem::fivem_mods_restore,
+            hub::fivem::fivem_crashes,
+            hub::fivem::fivem_fix_plan,
+            hub::fivem::fivem_fix_close,
+            hub::fivem::fivem_gta,
+            hub::fivem::fivem_gta_apply,
+            hub::fivem::fivem_gta_restore,
+            hub::stats::stats_snapshot,
+            hub::stats::stats_history,
+            hub::stats::stats_bottleneck,
+            hub::stats::stats_gpu_cards,
+            hub::stats::stats_end_process,
+            hub::net::net_connection,
+            hub::net::net_speed_test,
+            hub::net::net_cancel_speed,
+            hub::net::net_speed_history,
+            hub::net::net_pings,
+            hub::net::net_set_targets,
+            hub::net::net_trace,
+            hub::audio::audio_devices,
+            hub::audio::audio_set_device_volume,
+            hub::audio::audio_set_device_mute,
+            hub::audio::audio_apps,
+            hub::audio::audio_set_app_volume,
+            hub::audio::audio_set_app_mute,
+            hub::audio::audio_mic_status,
+            hub::audio::audio_mic_apply,
+            hub::audio::audio_open,
+            hub::optimize::opt_startup_list,
+            hub::optimize::opt_startup_set,
+            hub::optimize::opt_power_plans,
+            hub::optimize::opt_power_set,
+            hub::optimize::opt_power_add_ultimate,
             space_finder::commands::sf_status,
             space_finder::commands::sf_drives,
             space_finder::commands::sf_scan,

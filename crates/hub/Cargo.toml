@@ -1,0 +1,38 @@
+[package]
+name = "bpz-core"
+description = "BPZ Hub engine for Games, FiveM, PC Stats, Network, Audio and Optimize. Parsers and logic are plain Rust and tested anywhere."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[features]
+win-typecheck = ["dep:windows-sys"]
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+sysinfo = { version = "0.37", default-features = false, features = ["disk", "system", "component", "network"] }
+ureq = { version = "3", default-features = false, features = ["rustls", "json"] }
+base64 = "0.22"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys.workspace = true
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Media_Audio",
+  "Win32_Media_Audio_Endpoints",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Variant",
+  "Win32_UI_Shell_PropertiesSystem",
+  "Win32_Devices_FunctionDiscovery",
+  "Win32_System_Threading",
+] }
+
+[dependencies.windows-sys]
+workspace = true
+optional = true
+
+[dev-dependencies]
+tempfile.workspace = true

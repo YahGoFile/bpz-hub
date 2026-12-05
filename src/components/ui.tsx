@@ -45,7 +45,11 @@ export function Card({
   const look = highlighted
     ? "bg-acc text-hi-ink shadow-[0_8px_32px_-4px_color-mix(in_srgb,var(--acc)_40%,transparent)]"
     : "bg-card border border-line";
-  return <section className={`rounded-lg p-5 flex flex-col gap-4 ${look} ${className}`}>{children}</section>;
+  return (
+    <section data-highlight={highlighted || undefined} className={`rounded-lg flex flex-col ${/(^|\s)p-/.test(className) ? "" : "p-5"} ${/(^|\s)gap-/.test(className) ? "" : "gap-4"} ${look} ${className}`}>
+      {children}
+    </section>
+  );
 }
 
 type Tone = "neutral" | "accent" | "good" | "warn" | "bad";

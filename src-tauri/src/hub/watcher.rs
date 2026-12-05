@@ -1,0 +1,260 @@
+//! Background watcher (one thread, wakes every 2 s; Smart Mix has its own
+//! 250 ms thread on Windows). Light by design: processes every 6 s, the
+//! server every 30 s (every 5 s while it's down), pings every 30 s.
+
+use super::{notify, HubState};
+use bpz_core::fivem::watch::{self, Observation, ServerEvent, Session};
+use bpz_core::games::PlayLog;
+use bpz_core::net::ping;
+use bpz_core::{fivem, json_store, now_secs, process};
+use std::collections::{HashMap, VecDeque};
+use std::time::Duration;
+use tauri::AppHandle;
+
+const TICK: Duration = Duration::from_secs(2);
+
+#[derive(Default)]
+struct Memory {
+    tick: u64,
+    games_running: HashMap<String, i64>,
+    fivem_started: Option<i64>,
+    race_game_seen: bool,
+    last_temp_alert: i64,
+    last_spike_alert: HashMap<String, i64>,
+    next_server_poll: i64,
+}
+
+pub fn start(app: AppHandle) {
+    let main = app.clone();
+    std::thread::Builder::new()
+        .name("bpz-watcher".into())
+        .spawn(move || {
+            let mut memory = Memory::default();
+            let mut sys = sysinfo::System::new();
+            loop {
+                let state = super::state(&main);
+                sample(&main, &state, &mut memory);
+                if memory.tick.is_multiple_of(3) {
+                    let procs = process::list(&mut sys);
+                    games(&main, &state, &mut memory, &procs);
+                    fivem_sessions(&main, &state, &mut memory, &procs);
+                }
+                if now_secs() >= memory.next_server_poll {
+                    server(&main, &state, &mut memory);
+                }
+                if memory.tick % 15 == 7 {
+                    pings(&main, &state, &mut memory);
+                }
+                memory.tick += 1;
+                std::thread::sleep(TICK);
+            }
+        })
+        .ok();
+    #[cfg(windows)]
+    std::thread::Builder::new().name("bpz-smart-mix".into()).spawn(move || smart_mix(app)).ok();
+}
+
+fn sample(app: &AppHandle, state: &HubState, memory: &mut Memory) {
+    let Ok(mut monitor) = state.monitor.lock() else { return };
+    let snap = monitor.snapshot(false);
+    drop(monitor);
+    let s = super::stats::sample_of(&snap);
+    if let Ok(mut samples) = state.samples.lock() {
+        samples.push_back((snap.at, s));
+        while samples.len() > 300 {
+            samples.pop_front();
+        }
+    }
+    let hot_gpu = s.gpu_temp.filter(|t| *t >= 88.0);
+    let hot_cpu = s.cpu_temp.filter(|t| *t >= 95.0);
+    if (hot_gpu.is_some() || hot_cpu.is_some()) && snap.at - memory.last_temp_alert > 600 && state.settings().alerts.temps {
+        memory.last_temp_alert = snap.at;
+        let what = match (hot_gpu, hot_cpu) {
+            (Some(g), _) => format!("Graphics card at {g:.0} °C"),
+            (_, Some(c)) => format!("Processor at {c:.0} °C"),
+            _ => String::new(),
+        };
+        notify(app, "temp", "warn", what, Some("It may slow itself down. PC Stats shows what to do.".into()));
+    }
+}
+
+fn games(app: &AppHandle, state: &HubState, memory: &mut Memory, procs: &[process::ProcInfo]) {
+    if memory.tick.is_multiple_of(150) || (state.games.lock().map(|g| g.is_empty()).unwrap_or(true) && memory.tick.is_multiple_of(30)) {
+        super::games::load_games(state);
+    }
+    let games = state.games.lock().map(|g| g.clone()).unwrap_or_default();
+    let settings = state.settings();
+    let now = now_secs();
+    for game in &games {
+        if game.install_dir.as_os_str().len() < 4 {
+            continue;
+        }
+        let running = process::running_from(procs, &game.install_dir).is_some();
+        let started = memory.games_running.get(&game.id).copied();
+        match (running, started) {
+            (true, None) => {
+                memory.games_running.insert(game.id.clone(), now);
+                let profile = settings.profiles.games.get(&game.id).filter(|p| p.enabled);
+                let busy = state.session.lock().map(|s| s.is_some()).unwrap_or(true);
+                if let (Some(profile), false) = (profile, busy) {
+                    let session = super::race::apply(state, &game.id, &game.name, profile, procs);
+                    if let Ok(mut s) = state.session.lock() {
+                        *s = Some(session);
+                    }
+                    notify(app, "profile", "good", format!("{} profile on", game.name), Some("Everything goes back when the game closes.".into()));
+                }
+            }
+            (false, Some(start)) => {
+                memory.games_running.remove(&game.id);
+                let mut log: PlayLog = json_store::load(&state.file("playlog.json"));
+                log.add(&game.id, now, ((now - start) / 60).max(0) as u64);
+                let _ = json_store::save(&state.file("playlog.json"), &log);
+                let session = state.session.lock().ok().and_then(|mut s| if s.as_ref().is_some_and(|x| x.game_id == game.id) { s.take() } else { None });
+                if let Some(session) = session {
+                    let undone = super::race::undo(state, &session);
+                    notify(app, "profile", "info", format!("{} closed, PC set back", game.name), (!undone.is_empty()).then(|| undone.join(", ")));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn fivem_sessions(app: &AppHandle, state: &HubState, memory: &mut Memory, procs: &[process::ProcInfo]) {
+    let game_on = procs.iter().any(|p| fivem::is_game_process(&p.name));
+    let now = now_secs();
+    match (game_on, memory.fivem_started) {
+        (true, None) => {
+            memory.fivem_started = Some(now);
+            memory.race_game_seen = true;
+        }
+        (false, Some(start)) => {
+            memory.fivem_started = None;
+            if now - start >= 60 {
+                let path = state.file("fivem-sessions.json");
+                let mut sessions: Vec<Session> = json_store::load(&path);
+                sessions.push(Session { start, end: now });
+                let keep = sessions.len().saturating_sub(500);
+                sessions.drain(..keep);
+                let _ = json_store::save(&path, &sessions);
+            }
+        }
+        _ => {}
+    }
+    // Get race-ready is undone once GTA has run and closed again.
+    if !game_on && memory.race_game_seen {
+        memory.race_game_seen = false;
+        let session = state.session.lock().ok().and_then(|mut s| if s.as_ref().is_some_and(|x| x.game_id == "fivem") { s.take() } else { None });
+        if let Some(session) = session {
+            let undone = super::race::undo(state, &session);
+            notify(app, "race", "info", "FiveM closed, PC set back", (!undone.is_empty()).then(|| undone.join(", ")));
+        }
+    }
+}
+
+fn server(app: &AppHandle, state: &HubState, memory: &mut Memory) {
+    let settings = state.settings();
+    let now = now_secs();
+    if settings.server_code.is_none() {
+        memory.next_server_poll = now + 30;
+        return;
+    }
+    let before_crew = state.server.lock().map(|s| s.crew_online.clone()).unwrap_or_default();
+    let result = super::fivem::refresh(state);
+    let Ok(mut live) = state.server.lock() else { return };
+    let (online, players) = match &result {
+        Ok(s) => (s.online, s.players),
+        Err(_) => {
+            // The list itself was unreachable: try again soon, record nothing.
+            memory.next_server_poll = now + 30;
+            return;
+        }
+    };
+    let event = live.history.record(Observation { at: now, online, players });
+    let _ = json_store::save(&state.file("server-history.json"), &live.history);
+    let name = settings.server_name.clone().unwrap_or("Your server".into());
+    let crew_now = live.crew_online.clone();
+    drop(live);
+    match event {
+        Some(ServerEvent::WentDown) => notify(app, "server", "warn", format!("{name} went down"), Some(if settings.auto_join { "Restart watch is on: you'll be joined when it's back.".into() } else { "Restart watch will tell you when it's back.".into() })),
+        Some(ServerEvent::CameBack { down_secs }) => {
+            if settings.alerts.server_online {
+                notify(app, "server", "good", format!("{name} is back online"), Some(format!("Down for {} min. Be first in!", (down_secs / 60).max(1))));
+            }
+            let game_open = process::list(&mut sysinfo::System::new()).iter().any(|p| fivem::is_game_process(&p.name));
+            if settings.auto_join && !game_open {
+                if let Some(code) = &settings.server_code {
+                    let _ = process::open(&format!("fivem://connect/cfx.re/join/{code}"));
+                }
+            }
+        }
+        None => {}
+    }
+    if settings.alerts.crew {
+        for joined in watch::newly_joined(&before_crew, &crew_now) {
+            notify(app, "crew", "good", format!("{joined} just joined {name}"), None);
+        }
+    }
+    memory.next_server_poll = now + if online { 30 } else { 5 };
+}
+
+fn pings(app: &AppHandle, state: &HubState, memory: &mut Memory) {
+    let targets = super::net::targets(state);
+    let now = now_secs();
+    let gaming = memory.fivem_started.is_some() || !memory.games_running.is_empty();
+    for target in targets {
+        let result = ping::tcp_ping(&target.address, Duration::from_secs(2));
+        let Ok(mut all) = state.pings.lock() else { return };
+        let history = all.entry(target.address.clone()).or_insert_with(VecDeque::new);
+        let recent: Vec<f64> = history.iter().rev().take(20).filter_map(|(_, p)| *p).collect();
+        let spike = ping::is_spike(&recent, result);
+        history.push_back((now, result));
+        while history.len() > 120 {
+            history.pop_front();
+        }
+        drop(all);
+        let last = memory.last_spike_alert.get(&target.address).copied().unwrap_or(0);
+        if spike && gaming && now - last > 300 && state.settings().alerts.ping_spike {
+            memory.last_spike_alert.insert(target.address.clone(), now);
+            let body = match result {
+                Some(ms) => format!("{ms:.0} ms (normally about {:.0} ms).", recent.iter().sum::<f64>() / recent.len().max(1) as f64),
+                None => "No answer. Network page has the lag finder.".into(),
+            };
+            notify(app, "ping", "warn", format!("Ping spike to {}", target.name), Some(body));
+        }
+    }
+}
+
+#[cfg(windows)]
+fn smart_mix(app: AppHandle) {
+    use bpz_core::audio;
+    let start = std::time::Instant::now();
+    let mut names: HashMap<u32, String> = HashMap::new();
+    let mut sys = sysinfo::System::new();
+    let mut last_names = 0u64;
+    loop {
+        let state = super::state(&app);
+        let config = state.settings().smart_mix;
+        let now_ms = start.elapsed().as_millis() as u64;
+        if !config.enabled {
+            let restore = state.smart_mix.lock().map(|mut m| m.release_all()).unwrap_or_default();
+            for (pid, volume) in restore {
+                let _ = audio::set_app_volume(pid, volume);
+            }
+            std::thread::sleep(Duration::from_secs(1));
+            continue;
+        }
+        if now_ms - last_names > 5000 || names.is_empty() {
+            names = process::list(&mut sys).into_iter().map(|p| (p.pid, p.name)).collect();
+            last_names = now_ms;
+        }
+        if let Ok(sessions) = audio::sessions() {
+            let live: Vec<(u32, &str, f32, f32)> = sessions.iter().map(|s| (s.pid, names.get(&s.pid).map(String::as_str).unwrap_or(""), s.peak, s.volume)).collect();
+            let changes = state.smart_mix.lock().map(|mut m| m.step(&config, &live, now_ms)).unwrap_or_default();
+            for (pid, volume) in changes {
+                let _ = audio::set_app_volume(pid, volume);
+            }
+        }
+        std::thread::sleep(Duration::from_millis(250));
+    }
+}
