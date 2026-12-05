@@ -17,10 +17,10 @@ Never touched, whatever is picked: Windows, Program Files, ProgramData, FiveM's 
 
 ## On the Windows PC
 Double-click:
+- `build.bat`: builds the installer (ends up in `target\release\bundle\nsis\`).
 - `dev.bat`: runs the app with live reload.
-- `build.bat`: builds the installer (`src-tauri\target\release\bundle\nsis\`).
 
-Needs Node 20+ and Rust (rustup, MSVC toolchain), plus Microsoft's WebView2 (already on Windows 11).
+Both first check for Node.js, Rust and Microsoft's C++ Build Tools. If any are missing they offer to install them with winget (press Y), then carry on. The first install and the first build take a while (C++ tools 10-20 min, first compile 5-15 min); after that it's quick.
 
 ## Anywhere (Mac too)
 ```
