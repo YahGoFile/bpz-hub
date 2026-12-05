@@ -92,6 +92,9 @@ pub struct ServerLive {
     pub last_fetch: i64,
 }
 
+/// address -> (time, ms or None if lost), last hour.
+pub type PingLog = HashMap<String, VecDeque<(i64, Option<f64>)>>;
+
 /// Shared state for all hub features.
 pub struct HubState {
     pub data: PathBuf,
@@ -101,7 +104,7 @@ pub struct HubState {
     pub samples: Mutex<VecDeque<(i64, Sample)>>,
     pub server: Mutex<ServerLive>,
     /// address -> last hour of pings (every 30 s)
-    pub pings: Mutex<HashMap<String, VecDeque<(i64, Option<f64>)>>>,
+    pub pings: Mutex<PingLog>,
     pub session: Mutex<Option<ActiveSession>>,
     pub games: Mutex<Vec<Game>>,
     #[cfg_attr(not(windows), allow(dead_code))]
@@ -112,8 +115,7 @@ pub struct HubState {
 
 impl HubState {
     pub fn new(data: PathBuf) -> Self {
-        let mut server = ServerLive::default();
-        server.history = json_store::load(&data.join("server-history.json"));
+        let server = ServerLive { history: json_store::load(&data.join("server-history.json")), ..Default::default() };
         HubState {
             settings: Mutex::new(json_store::load(&data.join("settings.json"))),
             data,

@@ -9,8 +9,8 @@ use windows::Win32::Media::Audio::{
     eCapture, eConsole, eRender, EDataFlow, IAudioSessionControl2, IAudioSessionManager2, IMMDevice, IMMDeviceEnumerator,
     ISimpleAudioVolume, MMDeviceEnumerator, DEVICE_STATE_ACTIVE,
 };
+use windows::Win32::System::Com::StructuredStorage::PropVariantToStringAlloc;
 use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CLSCTX_ALL, COINIT_MULTITHREADED, STGM_READ};
-use windows::Win32::UI::Shell::PropertiesSystem::PropVariantToStringAlloc;
 
 fn err(what: &str, e: windows::core::Error) -> HubError {
     HubError::msg(format!("{what}: {}", e.message()))
@@ -98,7 +98,8 @@ fn each_session(mut f: impl FnMut(u32, &IAudioSessionControl2)) -> Result<()> {
         for i in 0..list.GetCount().unwrap_or(0) {
             let Ok(control) = list.GetSession(i) else { continue };
             let Ok(c2) = control.cast::<IAudioSessionControl2>() else { continue };
-            if c2.IsSystemSoundsSession().is_ok() && c2.IsSystemSoundsSession() == windows::Win32::Foundation::S_OK {
+            // S_OK (0) means "this is Windows' own system sounds": skip it.
+            if c2.IsSystemSoundsSession().0 == 0 {
                 continue;
             }
             let pid = c2.GetProcessId().unwrap_or(0);
