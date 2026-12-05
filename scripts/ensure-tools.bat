@@ -24,7 +24,7 @@ where winget >nul 2>nul
 if errorlevel 1 goto :manual
 
 echo  They can be installed now with winget (Windows' own installer).
-echo  The C++ build tools are a big download and can take 10-20 minutes.
+echo  The C++ build tools take about 5-10 minutes (only the parts Rust needs).
 echo  Windows may ask for permission once or twice.
 echo.
 choice /c YN /m "Install them now"
@@ -41,7 +41,7 @@ call :has_msvc
 if errorlevel 1 (
   echo.
   echo === Installing Microsoft C++ Build Tools ^(needed by Rust^) ===
-  winget install -e --id Microsoft.VisualStudio.2022.BuildTools --accept-package-agreements --accept-source-agreements --override "--wait --passive --add Microsoft.VisualStudio.Workload.VCTools --includeRecommended"
+  winget install -e --id Microsoft.VisualStudio.2022.BuildTools --accept-package-agreements --accept-source-agreements --override "--wait --passive --add Microsoft.VisualStudio.Component.VC.Tools.x86.x64 --add Microsoft.VisualStudio.Component.Windows11SDK.22621"
 )
 
 call :has_cargo
@@ -60,6 +60,7 @@ call :has_cargo
 if errorlevel 1 if exist "%USERPROFILE%\.cargo\bin\rustup.exe" (
   echo.
   echo === Setting up the Rust compiler ===
+  "%USERPROFILE%\.cargo\bin\rustup.exe" set profile minimal
   "%USERPROFILE%\.cargo\bin\rustup.exe" default stable-msvc
 )
 
