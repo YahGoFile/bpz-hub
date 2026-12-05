@@ -1,6 +1,14 @@
 # BPZ Hub
 
-Ray's Windows 11 gaming hub (Tauri 2 + Rust + React). The first feature built is **Space Finder**.
+Ray's Windows 11 gaming hub (Tauri 2 + Rust + React).
+
+## The app
+- Frameless window with its own title bar, a sidebar (Ctrl 1 to 7, Ctrl , for Settings, Ctrl B to make it compact) and **Ctrl K** to search pages and actions.
+- Live status bar: real CPU, RAM and C: free space.
+- **Home**: drives at a glance and quick actions. **Settings**: Ice, Redline or Mono theme.
+- **Optimize**: Space Finder (below) and **Undo history**, a list of everything BPZ Hub changed with Undo for clean-ups (24 h).
+- Games, FiveM, PC Stats, Network and Audio show what's coming next; they're built one at a time.
+- Only one copy runs: opening it again brings the window to the front.
 
 ## Space Finder
 See what's filling your drives without Windows' storage settings, and clear it safely.
@@ -25,15 +33,16 @@ Both first check for Node.js, Rust and Microsoft's C++ Build Tools. If any are m
 ## Anywhere (Mac too)
 ```
 npm install
-npm run dev          # Space Finder in the browser with sample data
+npm run dev          # the whole app in the browser with sample data
 npm test             # front-end unit tests
 cargo test --workspace
 cargo check -p bpz-storage --features win-typecheck   # type-checks the Windows-only code
 ```
 
-`tests/e2e/e2e_space_finder.py` drives the real built app (Linux, tauri-driver + WebKitWebDriver) through scan, Quick wins with Undo, duplicates and the map, checking the results on disk.
+`tests/e2e/e2e_space_finder.py` drives the real built app (Linux, tauri-driver + WebKitWebDriver) through the shell (shortcuts, search, themes), Quick wins with Undo history, duplicates, a scan and the map, checking the results on disk.
 
 ## Still to check on the real PC
 - Every path in `crates/storage/rules/cleanup_rules.json` exists where expected (Standards: paths are checked on the PC, not guessed).
 - Scan speed and memory on C: and D:.
 - Recycle Bin restore/delete against Explorer's own view, and the admin helper's permission prompt.
+- Title bar: dragging, double-click to maximise, Windows snap, and the window shadow.

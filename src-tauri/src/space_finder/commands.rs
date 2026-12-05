@@ -35,6 +35,11 @@ fn safety() -> Safety {
     Safety::for_windows(|name| std::env::var(name).ok())
 }
 
+/// "1 item", "3 items".
+fn count(n: usize, one: &str, many: &str) -> String {
+    format!("{n} {}", if n == 1 { one } else { many })
+}
+
 fn log(paths: &AppPaths, action: &str, summary: String, bytes: u64, batch_ids: Vec<String>) {
     let undoable = !batch_ids.is_empty() || action == "trash";
     let _ = history::append(
@@ -281,7 +286,7 @@ pub async fn sf_clean(
             batches.extend(admin.batches.iter().map(|b| b.id.clone()));
         }
         if bytes > 0 {
-            log(&paths, "clean", format!("Quick wins: {} clean-ups", rule_ids.len()), bytes, batches);
+            log(&paths, "clean", format!("Quick wins: {}", count(rule_ids.len(), "clean-up", "clean-ups")), bytes, batches);
         }
         Ok(outcome)
     })
@@ -316,7 +321,7 @@ pub async fn sf_restore_batches(
             }
         }
         if total.restored > 0 {
-            log(&paths, "restore", format!("Undid {} clean-up(s)", ids.len()), total.restored_bytes, vec![]);
+            log(&paths, "restore", format!("Undid {}", count(ids.len(), "clean-up", "clean-ups")), total.restored_bytes, vec![]);
         }
         Ok(total)
     })
@@ -395,7 +400,7 @@ pub async fn sf_recycle_restore(ids: Vec<String>, paths: State<'_, AppPaths>) ->
         let report = recycle::restore(&items_by_id(&ids), &bin_folders());
         notify_bins();
         if report.done > 0 {
-            log(&paths, "recycle-restore", format!("Restored {} item(s) from the Recycle Bin", report.done), report.bytes, vec![]);
+            log(&paths, "recycle-restore", format!("Restored {} from the Recycle Bin", count(report.done as usize, "item", "items")), report.bytes, vec![]);
         }
         Ok(report)
     })
@@ -409,7 +414,7 @@ pub async fn sf_recycle_delete(ids: Vec<String>, paths: State<'_, AppPaths>) -> 
         let report = recycle::delete_forever(&items_by_id(&ids), &bin_folders());
         notify_bins();
         if report.done > 0 {
-            log(&paths, "recycle-delete", format!("Deleted {} item(s) from the Recycle Bin for good", report.done), report.bytes, vec![]);
+            log(&paths, "recycle-delete", format!("Deleted {} from the Recycle Bin for good", count(report.done as usize, "item", "items")), report.bytes, vec![]);
         }
         Ok(report)
     })
@@ -507,7 +512,7 @@ pub async fn sf_trash(paths_to_trash: Vec<String>, paths: State<'_, AppPaths>) -
     blocking(move || {
         let report = send_to_recycle_bin(&paths_to_trash, &safety());
         if !report.moved.is_empty() {
-            log(&paths, "trash", format!("Sent {} item(s) to the Recycle Bin", report.moved.len()), report.bytes, vec![]);
+            log(&paths, "trash", format!("Sent {} to the Recycle Bin", count(report.moved.len(), "item", "items")), report.bytes, vec![]);
         }
         Ok(report)
     })
@@ -532,7 +537,7 @@ pub async fn sf_trash_duplicates(
     blocking(move || {
         let report = send_to_recycle_bin(&remove, &safety());
         if !report.moved.is_empty() {
-            log(&paths, "trash", format!("Removed {} duplicate copies", report.moved.len()), report.bytes, vec![]);
+            log(&paths, "trash", format!("Removed {}", count(report.moved.len(), "duplicate copy", "duplicate copies")), report.bytes, vec![]);
         }
         Ok(report)
     })

@@ -4,13 +4,23 @@
 pub mod admin_helper;
 mod paths;
 mod space_finder;
+mod system;
 
 use tauri::Manager;
 
 pub fn run() {
     tauri::Builder::default()
+        // A second start just brings the open window to the front.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.unminimize();
+                let _ = window.show();
+                let _ = window.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_opener::init())
         .manage(space_finder::SpaceFinderState::default())
+        .manage(system::SystemState::default())
         .setup(|app| {
             let paths = paths::AppPaths::resolve(app.handle())?;
             space_finder::purge_old_restore_bins(&paths);
@@ -18,6 +28,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            system::sys_snapshot,
             space_finder::commands::sf_status,
             space_finder::commands::sf_drives,
             space_finder::commands::sf_scan,

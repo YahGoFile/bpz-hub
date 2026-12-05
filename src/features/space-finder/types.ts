@@ -250,3 +250,12 @@ export interface Status {
   elevated: boolean;
   neverTouched: string[];
 }
+
+export interface HistoryEntry {
+  at: number;
+  action: "clean" | "restore" | "trash" | "recycle-restore" | "recycle-delete" | "recycle-empty" | string;
+  summary: string;
+  bytes: number;
+  batchIds: string[];
+  undoable: boolean;
+}

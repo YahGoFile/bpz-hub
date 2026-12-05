@@ -3,8 +3,10 @@
 // Everything here is SAMPLE DATA and the UI says so in preview mode.
 
 import rulesFile from "../../../crates/storage/rules/cleanup_rules.json";
+import { plural } from "../../lib/format";
 import type { SpaceFinderApi } from "./api";
 import type {
+  HistoryEntry,
   Batch,
   Category,
   CategoryStat,
@@ -379,6 +381,11 @@ export function createMockApi(): SpaceFinderApi {
   let dupesCancelled = false;
   const cleaned = new Set<string>();
   const batches: Array<{ batch: Batch; ruleIds: string[] }> = [];
+  const log: HistoryEntry[] = [
+    { at: now() - 3 * DAY, action: "recycle-empty", summary: "Emptied the Recycle Bin", bytes: 2.1 * GB, batchIds: [], undoable: false },
+  ];
+  const record = (action: string, summary: string, bytes: number, batchIds: string[] = []) =>
+    log.unshift({ at: now(), action, summary, bytes, batchIds, undoable: batchIds.length > 0 || action === "trash" });
   let recycle = makeRecycle(stamp);
   const rules = (rulesFile as { rules: Rule[] }).rules;
 
@@ -518,11 +525,19 @@ export function createMockApi(): SpaceFinderApi {
           errors: [],
         };
       };
-      return {
+      const outcome = {
         report: report(normal, "Quick wins"),
         adminReport: admin.length > 0 ? report(admin, "Quick wins (admin)") : null,
         adminError: null,
       };
+      const done = [outcome.report, ...(outcome.adminReport ? [outcome.adminReport] : [])];
+      record(
+        "clean",
+        `Quick wins: ${plural(ruleIds.length, "clean-up")}`,
+        done.reduce((sum, r) => sum + r.cleanedBytes, 0),
+        done.flatMap((r) => r.batches.map((b) => b.id)),
+      );
+      return outcome;
     },
     async restoreBatches(ids) {
       await wait(500);
@@ -536,6 +551,7 @@ export function createMockApi(): SpaceFinderApi {
           batches.splice(index, 1);
         }
       }
+      record("restore", `Undid ${plural(ids.length, "clean-up")}`, bytes);
       return { restored: ids.length * 37, restoredBytes: bytes, renamed: [], failed: [] };
     },
     async recycleList() {
@@ -564,18 +580,23 @@ export function createMockApi(): SpaceFinderApi {
       await wait(400);
       const picked = recycle.filter((i) => ids.includes(i.id));
       recycle = recycle.filter((i) => !ids.includes(i.id));
-      return { done: picked.length, bytes: picked.reduce((s, i) => s + i.size, 0), renamed: [], failed: [] };
+      const bytes = picked.reduce((s, i) => s + i.size, 0);
+      record("recycle-restore", `Restored ${plural(picked.length, "item")} from the Recycle Bin`, bytes);
+      return { done: picked.length, bytes, renamed: [], failed: [] };
     },
     async recycleDelete(ids) {
       await wait(400);
       const picked = recycle.filter((i) => ids.includes(i.id));
       recycle = recycle.filter((i) => !ids.includes(i.id));
-      return { done: picked.length, bytes: picked.reduce((s, i) => s + i.size, 0), renamed: [], failed: [] };
+      const bytes = picked.reduce((s, i) => s + i.size, 0);
+      record("recycle-delete", `Deleted ${plural(picked.length, "item")} from the Recycle Bin for good`, bytes);
+      return { done: picked.length, bytes, renamed: [], failed: [] };
     },
     async recycleEmpty() {
       await wait(600);
       const bytes = recycle.reduce((s, i) => s + i.size, 0);
       recycle = [];
+      record("recycle-empty", "Emptied the Recycle Bin", bytes);
       return bytes;
     },
     async findDuplicates(onProgress) {
@@ -601,6 +622,7 @@ export function createMockApi(): SpaceFinderApi {
       const moved = paths.filter((p) => !/\\(pagefile|hiberfil)\.sys$/i.test(p));
       const sizes = allBig(current);
       const bytes = moved.reduce((s, p) => s + (sizes.find((f) => f.path === p)?.size ?? 0), 0);
+      record("trash", `Sent ${plural(moved.length, "item")} to the Recycle Bin`, bytes);
       return { moved, bytes, refused, failed: [] };
     },
     async trashDuplicates(hash, remove) {
@@ -612,6 +634,7 @@ export function createMockApi(): SpaceFinderApi {
       if (remove.length >= group.files.length) {
         throw new Error("Keep at least one copy.");
       }
+      record("trash", `Removed ${plural(remove.length, "duplicate copy", "duplicate copies")}`, group.size * remove.length);
       return { moved: remove, bytes: group.size * remove.length, refused: [], failed: [] };
     },
     async reveal() {
@@ -619,6 +642,14 @@ export function createMockApi(): SpaceFinderApi {
     },
     async openDiskCleanup() {
       await wait(50);
+    },
+    async history(limit) {
+      await wait(250);
+      return log.slice(0, limit ?? 50).map((e) => ({ ...e, batchIds: [...e.batchIds] }));
+    },
+    async restoreBinList() {
+      await wait(200);
+      return batches.map((b) => b.batch);
     },
   };
 }

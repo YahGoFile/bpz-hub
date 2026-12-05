@@ -43,7 +43,7 @@ const ICONS = {
 export function Toaster() {
   const { toasts, dismiss } = useToasts();
   return (
-    <div className="fixed right-5 bottom-5 z-50 flex w-[380px] max-w-[calc(100vw-40px)] flex-col gap-2.5" aria-live="polite">
+    <div className="fixed right-5 bottom-12 z-50 flex w-[380px] max-w-[calc(100vw-40px)] flex-col gap-2.5" aria-live="polite">
       {toasts.map((t) => (
         <div key={t.id} className="flex gap-3 rounded-lg border border-line2 bg-raised p-3.5 pl-4 shadow-[0_24px_64px_rgba(0,0,0,.55)] animate-in">
           <span className="mt-0.5">{ICONS[t.tone]}</span>

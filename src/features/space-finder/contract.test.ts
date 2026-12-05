@@ -46,13 +46,10 @@ describe("UI ↔ Rust command contract", () => {
   const rust = rustCommands();
   const ui = uiCalls();
 
-  // Used by the Optimize › Undo history screen, which isn't built yet.
-  const forLater = ["sf_history", "sf_restore_bin_list"];
-
   it("finds the commands on both sides", () => {
     expect(rust.size).toBeGreaterThan(15);
     for (const name of rust.keys()) {
-      expect(ui.has(name) || forLater.includes(name), `${name} isn't called from the UI`).toBe(true);
+      expect(ui.has(name), `${name} isn't called from the UI`).toBe(true);
     }
   });
 
@@ -67,5 +64,30 @@ describe("UI ↔ Rust command contract", () => {
     for (const name of rust.keys()) {
       expect(libSource.includes(`space_finder::commands::${name},`), `${name} not in generate_handler!`).toBe(true);
     }
+  });
+});
+
+describe("Shell ↔ Rust", () => {
+  const systemUi = readFileSync(resolve(root, "src/app/system.ts"), "utf8");
+  const systemRs = readFileSync(resolve(root, "src-tauri/src/system.rs"), "utf8");
+  const caps = readFileSync(resolve(root, "src-tauri/capabilities/default.json"), "utf8");
+  const ui = readFileSync(resolve(root, "src/app/system.ts"), "utf8");
+
+  it("status bar command exists and is registered", () => {
+    expect(systemUi).toContain('call<SystemSnapshot>("sys_snapshot")');
+    expect(systemRs).toMatch(/#\[tauri::command\]\s*pub fn sys_snapshot\(/);
+    expect(libSource).toContain("system::sys_snapshot,");
+  });
+
+  it("title bar buttons are allowed by the capabilities", () => {
+    for (const [method, permission] of [
+      ["minimize()", "core:window:allow-minimize"],
+      ["toggleMaximize()", "core:window:allow-toggle-maximize"],
+      ["close()", "core:window:allow-close"],
+    ] as const) {
+      expect(ui).toContain(method);
+      expect(caps).toContain(permission);
+    }
+    expect(caps).toContain("core:window:allow-start-dragging");
   });
 });

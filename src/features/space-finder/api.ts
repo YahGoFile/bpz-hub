@@ -1,11 +1,13 @@
 import { call, channel, isTauri } from "../../lib/tauri";
 import { createMockApi } from "./mock";
 import type {
+  Batch,
   CleanOutcome,
   DriveInfo,
   DupeGroup,
   DupeProgress,
   Finding,
+  HistoryEntry,
   ItemReport,
   NodeView,
   RecycleOverview,
@@ -37,6 +39,10 @@ export interface SpaceFinderApi {
   trashDuplicates(hash: string, remove: string[]): Promise<TrashReport>;
   reveal(path: string): Promise<void>;
   openDiskCleanup(): Promise<void>;
+  /** Everything BPZ Hub changed, newest first. */
+  history(limit?: number): Promise<HistoryEntry[]>;
+  /** Clean-ups that can still be undone (kept 24 hours). */
+  restoreBinList(): Promise<Batch[]>;
 }
 
 const tauriApi: SpaceFinderApi = {
@@ -60,6 +66,8 @@ const tauriApi: SpaceFinderApi = {
   trashDuplicates: (hash, remove) => call("sf_trash_duplicates", { hash, remove }),
   reveal: (path) => call("sf_reveal", { path }),
   openDiskCleanup: () => call("sf_open_disk_cleanup"),
+  history: (limit) => call("sf_history", { limit: limit ?? null }),
+  restoreBinList: () => call("sf_restore_bin_list"),
 };
 
 /** Real backend in the app; realistic sample data in a normal browser. */

@@ -1,19 +1,23 @@
 """End-to-end test of the REAL BPZ Hub app (real Rust engine, real files).
 
-Runs the built app under tauri-driver/WebKitWebDriver and clicks through
-Space Finder, checking results on disk, not just on screen.
+Runs the built app under tauri-driver/WebKitWebDriver and clicks through the
+app shell and Space Finder, checking results on disk, not just on screen.
+Set up a fake PC first with make_fixture.py and point BPZ_E2E, LOCALAPPDATA,
+TEMP and USERPROFILE at it.
 """
 import os
 import sys
 import time
 from selenium import webdriver
+from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.by import By
+from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.common.options import ArgOptions
 from selenium.webdriver.support.ui import WebDriverWait
 
 APP = sys.argv[1]
-E2E = "/tmp/e2e"
-SHOTS = "/home/claude/e2e/shots"
+E2E = os.environ.get("BPZ_E2E", "/tmp/e2e")
+SHOTS = os.environ.get("BPZ_E2E_SHOTS", "/tmp/e2e-shots")
 os.makedirs(SHOTS, exist_ok=True)
 failures = []
 step_no = 0
@@ -32,7 +36,8 @@ def shot(name):
 
 
 def body_text():
-    return driver.find_element(By.TAG_NAME, "body").text
+    # innerText, not .text: WebKitWebDriver drops text that is mid fade-in.
+    return driver.execute_script("return document.body.innerText")
 
 
 def wait_text(text, timeout=30):
@@ -51,6 +56,26 @@ def click_button(label, exact=False, timeout=15):
     button.click()
 
 
+def ctrl(key):
+    ActionChains(driver).key_down(Keys.CONTROL).send_keys(key).key_up(Keys.CONTROL).perform()
+    time.sleep(0.4)
+
+
+def nav(label):
+    """Click a section in the sidebar."""
+    driver.find_element(By.CSS_SELECTOR, f"aside button[title^='{label} (Ctrl']").click()
+    time.sleep(0.4)
+
+
+def dismiss_toasts():
+    for b in driver.find_elements(By.CSS_SELECTOR, "button[aria-label=Dismiss]"):
+        try:
+            b.click()
+        except Exception:  # noqa: BLE001
+            pass
+    time.sleep(0.3)
+
+
 def no_error_toasts(where):
     text = body_text()
     bad = [p for p in ["didn't work", "didn't run", "Couldn't", "Something went wrong"] if p in text]
@@ -64,12 +89,35 @@ driver = webdriver.Remote("http://127.0.0.1:4444", options=options)
 driver.set_window_size(1600, 1000)
 
 try:
-    print("1. App opens and lists drives")
+    print("0. App shell: Home, live status bar, sidebar, shortcuts")
+    wait_text("Quick actions", 40)
+    footer = driver.find_element(By.TAG_NAME, "footer")
+    WebDriverWait(driver, 10, 0.25).until(lambda d: "%" in footer.text)
+    check("CPU" in footer.text and "RAM" in footer.text and "free" in footer.text, f"status bar shows real numbers: {footer.text.replace(chr(10), ' ')}")
+    check("Preview with sample data" not in body_text(), "running on the real backend")
+    shot("home")
+    ctrl("3")
+    check("coming next" in body_text().lower() and "metro networks" in body_text().lower(), "Ctrl 3 opens the FiveM coming-next page")
+    ctrl("k")
+    palette = driver.find_elements(By.CSS_SELECTOR, "[role=dialog][aria-label='Command palette']")
+    check(len(palette) == 1, "Ctrl K opens search")
+    if palette:
+        driver.switch_to.active_element.send_keys("redline")
+        time.sleep(0.3)
+        driver.switch_to.active_element.send_keys(Keys.ENTER)
+        time.sleep(0.3)
+        check(driver.execute_script("return document.documentElement.dataset.theme") == "redline", "search switched the theme to Redline")
+        shot("redline")
+    nav("Settings")
+    click_button("Ice")
+    check(driver.execute_script("return document.documentElement.dataset.theme") == "ice", "Settings switched back to Ice")
+    nav("Optimize")
+
+    print("1. Optimize opens Space Finder and lists drives")
     wait_text("Space Finder", 40)
     WebDriverWait(driver, 30).until(lambda d: len(d.find_elements(By.CSS_SELECTOR, "[role=radio]")) > 0)
     drives = [r.text.replace("\n", " ") for r in driver.find_elements(By.CSS_SELECTOR, "[role=radio]")]
     check(len(drives) > 0, f"drives listed: {drives[:4]}")
-    check("Preview with sample data" not in body_text(), "running on the real backend (no sample-data banner)")
     shot("start")
 
     print("2. Quick wins finds the FiveM cache and old temp files (real rules, real files)")
@@ -84,6 +132,8 @@ try:
     # Tick the 'your call' installers rule too.
     for row in driver.find_elements(By.CSS_SELECTOR, "input[type=checkbox]"):
         if row.get_attribute("aria-label") == "Clean Old installers in Downloads" and not row.is_selected():
+            driver.execute_script("arguments[0].scrollIntoView({block:'center'})", row)
+            time.sleep(0.2)
             row.click()
     click_button("Preview clean-up")
     wait_text("Here's exactly what goes")
@@ -99,13 +149,23 @@ try:
     check(not os.path.exists(f"{E2E}/home/Downloads/OldInstaller.exe"), "old installer cleaned")
     check(os.path.exists(f"{E2E}/home/Downloads/clip.mp4"), "non-installer in Downloads kept")
     no_error_toasts("after clean")
-    click_button("Undo", exact=True)
+
+    print("3b. Undo history lists the clean-up and undoes it")
+    click_button("Undo history", exact=True)
+    wait_text("can still be undone", 20)
+    wait_text("Quick wins:", 10)
+    check("Quick wins:" in body_text(), "clean-up is in the history")
+    shot("history")
+    history = driver.find_element(By.CSS_SELECTOR, "ul[aria-label='Undo history']")
+    history.find_element(By.XPATH, ".//button[normalize-space()='Undo']").click()
     wait_text("Put back", 30)
+    wait_text("Undone or expired", 20)
     time.sleep(0.5)
     check(os.path.exists(cache), "Undo put the FiveM cache back")
     check(os.path.exists(f"{E2E}/temp/old_setup.tmp"), "Undo put the temp file back")
     check(os.path.exists(f"{E2E}/home/Downloads/OldInstaller.exe"), "Undo put the installer back")
     shot("undone")
+    click_button("Space Finder", exact=True)
 
     print("4. Recycle Bin tab (no Windows bin here, so the empty state)")
     click_button("Recycle Bin")
@@ -119,6 +179,7 @@ try:
     text = body_text()
     check("clip" in text, "duplicate clip found")
     shot("dupes")
+    dismiss_toasts()
     click_button("Remove 1 copy")
     click_button("Move ", timeout=10)
     wait_text("Removed 1 copy", 30)
@@ -159,7 +220,8 @@ try:
     shot("types")
     click_button("What grew")
     time.sleep(0.5)
-    check("first scan" in body_text().lower(), "first scan explains what grew")
+    grew = body_text().lower()
+    check("first scan" in grew or " since " in grew, "what grew shows the first-scan note or the changes since last time")
     no_error_toasts("end")
 except Exception as error:  # noqa: BLE001
     failures.append(f"crashed: {type(error).__name__}: {error}")

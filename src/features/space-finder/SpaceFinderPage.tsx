@@ -71,7 +71,7 @@ export function SpaceFinderPage() {
           </div>
           <p className="text-[13px] text-mute">See what's filling your drives and clear it safely. Nothing is deleted without a preview.</p>
         </div>
-        <div role="radiogroup" aria-label="Drive" className="flex gap-2">
+        <div role="radiogroup" aria-label="Drive" className="flex flex-wrap gap-2">
           {s.drivesState === "loading" && <Skeleton className="h-[52px] w-[190px] rounded-md" />}
           {s.drives.map((d) => {
             const on = d.root === s.selectedDrive;
