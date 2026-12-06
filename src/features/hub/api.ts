@@ -61,7 +61,28 @@ export interface HubApi {
   setAppMute(pid: number, muted: boolean): Promise<void>;
   micStatus(): Promise<T.MicSetup>;
   micApply(micName: string, remove: boolean): Promise<void>;
-  audioOpen(target: "sound-settings" | "apo-download" | "vbcable-download" | "apo-configurator"): Promise<void>;
+  audioOpen(target: "sound-settings" | "apo-download" | "vbcable-download" | "apo-configurator" | "app-installer" | "nvidia-app"): Promise<void>;
+
+  catalog(): Promise<T.Catalog>;
+  searchApps(query: string): Promise<T.Package[]>;
+  installedApps(fresh: boolean): Promise<T.Package[]>;
+  appUpdates(): Promise<T.Package[]>;
+  runApp(action: "install" | "upgrade" | "uninstall", id: string, onProgress: (p: T.InstallProgress) => void): Promise<string>;
+  installFile(path: string): Promise<void>;
+
+  tweaks(): Promise<T.TweakState[]>;
+  setTweak(id: string, on: boolean): Promise<void>;
+  dns(): Promise<T.DnsOverview>;
+  dnsBench(servers: string[]): Promise<T.DnsBench[]>;
+  setDns(adapter: string, servers: string): Promise<void>;
+
+  heatmap(utcOffset: number): Promise<T.Heatmap>;
+  badges(utcOffset: number): Promise<T.Badge[]>;
+  modBackups(): Promise<T.ModBackup[]>;
+  backupMods(): Promise<T.ModBackup>;
+  restoreMods(id: string): Promise<T.ModBackup>;
+  wrap(utcOffset: number): Promise<T.Wrap>;
+  savePng(path: string, data: string): Promise<void>;
 
   startupApps(): Promise<T.StartupApp[]>;
   setStartup(id: string, enabled: boolean): Promise<void>;
@@ -129,6 +150,27 @@ const tauriHub: HubApi = {
   micStatus: () => call("audio_mic_status"),
   micApply: (micName, remove) => call("audio_mic_apply", { micName, remove }),
   audioOpen: (target) => call("audio_open", { target }),
+
+  catalog: () => call("apps_catalog"),
+  searchApps: (query) => call("apps_search", { query }),
+  installedApps: (fresh) => call("apps_installed", { fresh }),
+  appUpdates: () => call("apps_updates"),
+  runApp: (action, id, onProgress) => call("apps_run", { action, id, onProgress: channel(onProgress) }),
+  installFile: (path) => call("apps_install_file", { path }),
+
+  tweaks: () => call("opt_tweaks"),
+  setTweak: (id, on) => call("opt_tweak_set", { id, on }),
+  dns: () => call("net_dns"),
+  dnsBench: (servers) => call("net_dns_bench", { servers }),
+  setDns: (adapter, servers) => call("net_dns_set", { adapter, servers }),
+
+  heatmap: (utcOffset) => call("fivem_heatmap", { utcOffset }),
+  badges: (utcOffset) => call("fivem_badges", { utcOffset }),
+  modBackups: () => call("fivem_backups"),
+  backupMods: () => call("fivem_backup_now"),
+  restoreMods: (id) => call("fivem_backup_restore", { id }),
+  wrap: (utcOffset) => call("games_wrap", { utcOffset }),
+  savePng: (path, data) => call("games_save_png", { path, data }),
 
   startupApps: () => call("opt_startup_list"),
   setStartup: (id, enabled) => call("opt_startup_set", { id, enabled }),

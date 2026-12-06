@@ -1,5 +1,5 @@
 //! The few things that need Windows itself: who the current user is, whether
-//! BPZ Hub runs as admin, and the Recycle Bin shell calls.
+//! Wain Hub runs as admin, and the Recycle Bin shell calls.
 //!
 //! Compiled on Windows, and type-checked elsewhere with `--features win-typecheck`.
 //! On other systems the functions return "nothing" so the rest still works.

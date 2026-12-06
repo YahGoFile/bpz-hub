@@ -1,6 +1,6 @@
-import { Activity, CarFront, Gamepad2, Headphones, House, Settings, Wifi, Zap, type LucideIcon } from "lucide-react";
+import { Activity, CarFront, Gamepad2, Headphones, House, PackagePlus, Settings, Wifi, Zap, type LucideIcon } from "lucide-react";
 
-export type RouteId = "home" | "games" | "fivem" | "pc-stats" | "network" | "audio" | "optimize" | "settings";
+export type RouteId = "home" | "games" | "fivem" | "pc-stats" | "network" | "audio" | "optimize" | "apps" | "settings";
 
 export interface RouteInfo {
   id: RouteId;
@@ -20,7 +20,8 @@ export const ROUTES: RouteInfo[] = [
   { id: "pc-stats", label: "PC Stats", icon: Activity, key: "4", ready: true, blurb: "Live CPU, GPU, temps, top programs and the bottleneck detector." },
   { id: "network", label: "Network", icon: Wifi, key: "5", ready: true, blurb: "Speed test, ping monitor and the lag finder." },
   { id: "audio", label: "Audio", icon: Headphones, key: "6", ready: true, blurb: "Device and app volumes, Smart Mix and mic cleanup." },
-  { id: "optimize", label: "Optimize", icon: Zap, key: "7", ready: true, blurb: "Space Finder, startup apps, power plan and Undo history." },
+  { id: "optimize", label: "Optimize", icon: Zap, key: "7", ready: true, blurb: "Space Finder, startup apps, power plan, tweaks and Undo history." },
+  { id: "apps", label: "Apps", icon: PackagePlus, key: "8", ready: true, blurb: "Install any app, bundles, update everything." },
   { id: "settings", label: "Settings", icon: Settings, key: ",", ready: true, blurb: "Theme and app settings." },
 ];
 

@@ -1,4 +1,4 @@
-//! Where BPZ Hub keeps its own files (all under %LOCALAPPDATA%\com.bpz.hub).
+//! Where Wain Hub keeps its own files (all under %LOCALAPPDATA%\com.bpz.hub).
 
 use std::path::PathBuf;
 use tauri::{AppHandle, Manager};
@@ -31,7 +31,7 @@ impl AppPaths {
     pub fn all_restore_bins(&self) -> Vec<PathBuf> {
         let mut bins = vec![self.restore_bin.clone()];
         for letter in b'A'..=b'Z' {
-            let bin = PathBuf::from(format!("{}:\\.bpz-restore", letter as char));
+            let bin = PathBuf::from(format!("{}:\\.wain-restore", letter as char));
             if bin.is_dir() {
                 bins.push(bin);
             }

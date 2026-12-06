@@ -58,6 +58,12 @@ export interface Alerts {
   temps: boolean;
 }
 
+export interface AutoClean {
+  enabled: boolean;
+  everyDays: number;
+  lastRun: number;
+}
+
 export interface HubSettings {
   serverCode: string | null;
   serverName: string | null;
@@ -69,6 +75,7 @@ export interface HubSettings {
   customGames: { name: string; exe: string }[];
   raceReadyClose: string[];
   alerts: Alerts;
+  autoClean: AutoClean;
 }
 
 export interface Player {
@@ -361,4 +368,101 @@ export interface HubEvent {
   tone: "info" | "good" | "warn" | "bad";
   title: string;
   body: string | null;
+}
+
+export interface CatalogApp {
+  id: string;
+  name: string;
+  category: string;
+  blurb: string;
+}
+
+export interface Bundle {
+  id: string;
+  name: string;
+  blurb: string;
+  apps: string[];
+}
+
+export interface Catalog {
+  winget: string | null;
+  apps: CatalogApp[];
+  bundles: Bundle[];
+}
+
+export interface Package {
+  name: string;
+  id: string;
+  version: string;
+  available: string | null;
+  source: string;
+}
+
+export interface InstallProgress {
+  percent: number;
+  line: string;
+}
+
+export interface TweakState {
+  id: string;
+  name: string;
+  blurb: string;
+  category: string;
+  admin: boolean;
+  restart: boolean;
+  impact: string;
+  on: boolean;
+  canUndo: boolean;
+}
+
+export interface DnsProvider {
+  id: string;
+  name: string;
+  servers: string[];
+  blurb: string;
+}
+
+export interface DnsOverview {
+  adapter: string | null;
+  current: string[];
+  manual: boolean;
+  presets: DnsProvider[];
+}
+
+export interface DnsBench {
+  server: string;
+  avgMs: number | null;
+  failed: number;
+}
+
+export interface Heatmap {
+  cells: (number | null)[][];
+  quietest: string | null;
+  busiest: string | null;
+}
+
+export interface Badge {
+  id: string;
+  name: string;
+  how: string;
+  earned: boolean;
+  progress: string | null;
+}
+
+export interface ModBackup {
+  id: string;
+  created: number;
+  size: number;
+  items: number;
+}
+
+export interface Wrap {
+  weekStart: number;
+  hours: number;
+  sessions: number;
+  gamesPlayed: number;
+  topGame: [string, number] | null;
+  longest: [string, number] | null;
+  fivemHours: number;
+  perDay: number[];
 }

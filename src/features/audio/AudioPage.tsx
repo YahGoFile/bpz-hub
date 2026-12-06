@@ -151,7 +151,7 @@ function MicSetupCard() {
           <p className="rounded-md bg-soft px-3 py-2 text-[13px] text-acc">{m.nextStep}</p>
           <ol className="flex flex-col gap-3">
             {step(m.apoInstalled, "Equalizer APO installed", "Free and open source. In its Configurator, tick your mic.", !m.apoInstalled ? <Button size="s" icon={<ExternalLink size={13} />} onClick={() => void hub.audioOpen("apo-download")}>Download</Button> : m.configurator ? <Button size="s" onClick={() => void hub.audioOpen("apo-configurator")}>Configurator</Button> : undefined)}
-            {step(m.presetApplied, "BPZ mic preset", `Cuts rumble and boominess, adds clarity${m.micName ? ` on ${m.micName}` : ""}. Windows asks for permission once.`, m.apoInstalled ? <Button size="s" look={m.presetApplied ? "ghost" : "primary"} disabled={busy} onClick={() => void apply(m.presetApplied)}>{m.presetApplied ? "Remove" : "Apply"}</Button> : undefined)}
+            {step(m.presetApplied, "Wain mic preset", `Cuts rumble and boominess, adds clarity${m.micName ? ` on ${m.micName}` : ""}. Windows asks for permission once.`, m.apoInstalled ? <Button size="s" look={m.presetApplied ? "ghost" : "primary"} disabled={busy} onClick={() => void apply(m.presetApplied)}>{m.presetApplied ? "Remove" : "Apply"}</Button> : undefined)}
             {step(m.vbCable, "VB-CABLE (optional)", "Only for routing your mic through other apps (voice changers, OBS).", !m.vbCable ? <Button size="s" look="ghost" icon={<ExternalLink size={13} />} onClick={() => void hub.audioOpen("vbcable-download")}>Get it</Button> : undefined)}
           </ol>
           <small className="text-xs text-faint">For background noise (keyboard, fans) also turn on Krisp in Discord's voice settings.</small>

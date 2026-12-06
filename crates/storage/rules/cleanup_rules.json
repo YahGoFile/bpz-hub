@@ -220,7 +220,7 @@
       "safety": "info",
       "paths": ["%SystemDrive%\\hiberfil.sys"],
       "what": "Windows uses it for Fast Startup and hibernate.",
-      "after": "BPZ Hub leaves it alone: turning hibernation off slows down startup."
+      "after": "Wain Hub leaves it alone: turning hibernation off slows down startup."
     },
     {
       "id": "page-file",
@@ -229,7 +229,7 @@
       "safety": "info",
       "paths": ["%SystemDrive%\\pagefile.sys"],
       "what": "Extra memory Windows uses when RAM fills up. Games need it.",
-      "after": "BPZ Hub leaves it alone. Windows sizes it automatically."
+      "after": "Wain Hub leaves it alone. Windows sizes it automatically."
     },
     {
       "id": "windows-old",

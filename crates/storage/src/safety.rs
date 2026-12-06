@@ -1,4 +1,4 @@
-//! The one place that decides what BPZ Hub may move or delete.
+//! The one place that decides what Wain Hub may move or delete.
 //!
 //! Every clean-up and every "send to Recycle Bin" goes through here, so a bug
 //! in a rule or the UI can't reach Windows, programs or game files.
@@ -119,7 +119,7 @@ impl Safety {
             return Err(format!("{} isn't a full path.", path.display()));
         }
         if depth_below_root(path) == 0 {
-            return Err("BPZ Hub never deletes a whole drive.".into());
+            return Err("Wain Hub never deletes a whole drive.".into());
         }
         if Self::has_never_name(path) {
             return Err(format!(
@@ -137,7 +137,7 @@ impl Safety {
             // Removing a folder that *contains* something protected is refused too.
             if is_inside(protected, path) {
                 return Err(format!(
-                    "{} holds Windows or program files, so BPZ Hub won't remove it.",
+                    "{} holds Windows or program files, so Wain Hub won't remove it.",
                     path.display()
                 ));
             }

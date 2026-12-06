@@ -39,7 +39,7 @@ export interface SpaceFinderApi {
   trashDuplicates(hash: string, remove: string[]): Promise<TrashReport>;
   reveal(path: string): Promise<void>;
   openDiskCleanup(): Promise<void>;
-  /** Everything BPZ Hub changed, newest first. */
+  /** Everything Wain Hub changed, newest first. */
   history(limit?: number): Promise<HistoryEntry[]>;
   /** Clean-ups that can still be undone (kept 24 hours). */
   restoreBinList(): Promise<Batch[]>;

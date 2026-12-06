@@ -1,5 +1,5 @@
 //! FiveM mods and plugins with on/off switches and saved sets. "Off" moves the
-//! file into FiveM.app\bpz-disabled, so turning it back on is a plain move back.
+//! file into FiveM.app\wain-disabled, so turning it back on is a plain move back.
 
 use crate::error::{HubError, Result};
 use serde::{Deserialize, Serialize};
@@ -8,7 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 pub const KINDS: &[&str] = &["mods", "plugins"];
-pub const DISABLED: &str = "bpz-disabled";
+pub const DISABLED: &str = "wain-disabled";
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -113,6 +113,91 @@ pub fn apply(app: &Path, wanted: &[String]) -> Result<Vec<String>> {
     }
 }
 
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Backup {
+    pub id: String,
+    pub created: i64,
+    pub size: u64,
+    pub items: usize,
+}
+
+fn copy_dir(from: &Path, to: &Path) -> std::io::Result<usize> {
+    fs::create_dir_all(to)?;
+    let mut n = 0;
+    for e in fs::read_dir(from)?.flatten() {
+        let target = to.join(e.file_name());
+        if e.file_type()?.is_dir() {
+            n += copy_dir(&e.path(), &target)?;
+        } else {
+            fs::copy(e.path(), &target)?;
+            n += 1;
+        }
+    }
+    Ok(n)
+}
+
+/// Copies mods, plugins and turned-off mods into `backups/<time>`. Keeps the newest `keep`.
+pub fn backup(app: &Path, backups: &Path, keep: usize) -> Result<Backup> {
+    let created = crate::now_secs();
+    let id = format!("mods-{created}");
+    let dir = backups.join(&id);
+    let mut items = 0;
+    for part in ["mods", "plugins", DISABLED] {
+        let from = app.join(part);
+        if from.is_dir() {
+            items += copy_dir(&from, &dir.join(part)).map_err(|e| HubError::io("Couldn't back up the mods (is the drive full?)", e))?;
+        }
+    }
+    let mut all = list_backups(backups);
+    while all.len() > keep {
+        if let Some(old) = all.pop() {
+            let _ = fs::remove_dir_all(backups.join(&old.id));
+        }
+    }
+    Ok(Backup { id, created, size: size_of(&dir), items })
+}
+
+/// Newest first.
+pub fn list_backups(backups: &Path) -> Vec<Backup> {
+    let mut out: Vec<Backup> = fs::read_dir(backups)
+        .map(|e| {
+            e.flatten()
+                .filter_map(|e| {
+                    let id = e.file_name().to_string_lossy().to_string();
+                    let created = id.strip_prefix("mods-")?.parse().ok()?;
+                    Some(Backup { size: size_of(&e.path()), items: 0, created, id })
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    out.sort_by_key(|b| std::cmp::Reverse(b.created));
+    out
+}
+
+/// Puts a backup back. The current mods are backed up first, so this is undoable too.
+pub fn restore_backup(app: &Path, backups: &Path, id: &str) -> Result<Backup> {
+    if !id.starts_with("mods-") || id.contains(['/', '\\', '.']) {
+        return Err(HubError::msg("Unknown backup."));
+    }
+    let source = backups.join(id);
+    if !source.is_dir() {
+        return Err(HubError::msg("That backup isn't there any more."));
+    }
+    let safety = backup(app, backups, usize::MAX)?;
+    for part in ["mods", "plugins", DISABLED] {
+        let target = app.join(part);
+        if target.exists() {
+            fs::remove_dir_all(&target).map_err(|e| HubError::io(format!("Couldn't clear {part} (is FiveM open?)"), e))?;
+        }
+        let from = source.join(part);
+        if from.is_dir() {
+            copy_dir(&from, &target).map_err(|e| HubError::io("Couldn't restore the backup", e))?;
+        }
+    }
+    Ok(safety)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -133,7 +218,7 @@ mod tests {
         assert_eq!(items.iter().find(|m| m.name == "reshade-shaders").unwrap().size, 10);
 
         set_enabled(app, "mods/cars.rpf", false).unwrap();
-        assert!(app.join("bpz-disabled/mods/cars.rpf").exists());
+        assert!(app.join("wain-disabled/mods/cars.rpf").exists());
         assert!(!list(app).iter().find(|m| m.id == "mods/cars.rpf").unwrap().enabled);
 
         let before = apply(app, &["mods/cars.rpf".to_string()]).unwrap();
@@ -144,6 +229,18 @@ mod tests {
         assert_eq!(list(app).iter().filter(|m| m.enabled).count(), 3, "undo restores the old set");
 
         assert!(set_enabled(app, "../evil", true).is_err());
+
+        // Backups: copy, change, restore.
+        let backups = dir.path().join("backups");
+        let first = backup(app, &backups, 5).unwrap();
+        assert_eq!(first.items, 4);
+        fs::remove_file(app.join("mods/sounds.rpf")).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        let safety = restore_backup(app, &backups, &first.id).unwrap();
+        assert!(app.join("mods/sounds.rpf").exists(), "restored");
+        assert_eq!(list_backups(&backups).len(), 2, "the state before restoring was kept too");
+        assert_ne!(safety.id, first.id);
+        assert!(restore_backup(app, &backups, "../x").is_err());
         assert!(set_enabled(app, "mods/../../x", true).is_err());
     }
 }

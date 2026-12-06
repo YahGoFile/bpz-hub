@@ -1,12 +1,12 @@
-//! Mic cleanup setup with Equalizer APO (free). BPZ Hub writes one small
+//! Mic cleanup setup with Equalizer APO (free). Wain Hub writes one small
 //! include file and adds one line to APO's config, both easy to remove.
 
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 
 pub const APO_DIR: &str = "C:\\Program Files\\EqualizerAPO";
-pub const INCLUDE: &str = "bpz-mic.txt";
-pub const INCLUDE_LINE: &str = "Include: bpz-mic.txt";
+pub const INCLUDE: &str = "wain-mic.txt";
+pub const INCLUDE_LINE: &str = "Include: wain-mic.txt";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -24,7 +24,7 @@ pub struct MicSetup {
 pub fn preset(mic_name: &str) -> String {
     let safe: String = mic_name.chars().filter(|c| !matches!(c, '\n' | '\r' | ';' | ':')).collect();
     format!(
-        "# BPZ Hub mic cleanup. Delete this file or the Include line in config.txt to turn it off.\nDevice: {safe}\nPreamp: -2 dB\nFilter: ON HP Fc 90 Hz\nFilter: ON PK Fc 250 Hz Gain -3 dB Q 1.0\nFilter: ON PK Fc 3500 Hz Gain 3 dB Q 1.2\nFilter: ON HS Fc 9000 Hz Gain -2 dB\nDevice: all\n"
+        "# Wain Hub mic cleanup. Delete this file or the Include line in config.txt to turn it off.\nDevice: {safe}\nPreamp: -2 dB\nFilter: ON HP Fc 90 Hz\nFilter: ON PK Fc 250 Hz Gain -3 dB Q 1.0\nFilter: ON PK Fc 3500 Hz Gain 3 dB Q 1.2\nFilter: ON HS Fc 9000 Hz Gain -2 dB\nDevice: all\n"
     )
 }
 
@@ -53,7 +53,7 @@ pub fn status(apo_dir: &Path, device_names: &[String], default_mic: Option<&str>
     let next_step = if !apo_installed {
         "Install Equalizer APO (free), and tick your microphone in its Configurator when it asks.".to_string()
     } else if !preset_applied {
-        "Apply the BPZ mic preset. Windows will ask for permission once.".to_string()
+        "Apply the Wain mic preset. Windows will ask for permission once.".to_string()
     } else {
         "Done. Test it in Discord's voice settings. If it sounds off, make sure your mic is ticked in the APO Configurator.".to_string()
     };
@@ -68,7 +68,7 @@ mod tests {
     fn include_is_added_once_and_removable() {
         let c = "Preamp: 0 dB\n";
         let with = with_include(c).unwrap();
-        assert!(with.ends_with("Include: bpz-mic.txt\n"));
+        assert!(with.ends_with("Include: wain-mic.txt\n"));
         assert!(with_include(&with).is_none());
         assert_eq!(without_include(&with).trim(), "Preamp: 0 dB");
     }
@@ -87,8 +87,8 @@ mod tests {
         std::fs::create_dir_all(dir.path().join("config")).unwrap();
         std::fs::write(dir.path().join("config/config.txt"), "Preamp: 0 dB\n").unwrap();
         assert!(status(dir.path(), &[], None).next_step.starts_with("Apply"));
-        std::fs::write(dir.path().join("config/config.txt"), "Include: bpz-mic.txt\n").unwrap();
-        std::fs::write(dir.path().join("config/bpz-mic.txt"), "x").unwrap();
+        std::fs::write(dir.path().join("config/config.txt"), "Include: wain-mic.txt\n").unwrap();
+        std::fs::write(dir.path().join("config/wain-mic.txt"), "x").unwrap();
         let s = status(dir.path(), &["CABLE Output (VB-Audio Virtual Cable)".into()], Some("Yeti"));
         assert!(s.preset_applied && s.vb_cable);
     }

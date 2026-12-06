@@ -90,7 +90,7 @@ pub async fn stats_gpu_cards() -> HubResult<Vec<Card>> {
 #[tauri::command]
 pub fn stats_end_process(pid: u32, name: String, force: bool) -> HubResult<()> {
     if process::is_protected(&name) {
-        return Err(HubError::msg(format!("{name} is part of Windows, so BPZ Hub won't close it.")));
+        return Err(HubError::msg(format!("{name} is part of Windows, so Wain Hub won't close it.")));
     }
     process::close(&pid.to_string(), force)
 }

@@ -1,4 +1,4 @@
-//! BPZ Hub's restore bin: clean-ups move things here for 24 hours instead of
+//! Wain Hub's restore bin: clean-ups move things here for 24 hours instead of
 //! deleting them, so every clean-up has a real Undo.
 //!
 //! Moving is a rename on the same drive, so it's instant whatever the size.
@@ -260,11 +260,11 @@ impl BatchWriter {
 }
 
 /// Convenience: when the bin is on another drive than the file, use a hidden
-/// `.bpz-restore` folder at that drive's root instead (still instant).
+/// `.wain-restore` folder at that drive's root instead (still instant).
 pub fn bin_root_for(path: &Path, default_root: &Path) -> PathBuf {
     match (crate::util::drive_of(path), crate::util::drive_of(default_root)) {
         (Some(file_drive), Some(bin_drive)) if file_drive != bin_drive => {
-            PathBuf::from(format!("{}\\.bpz-restore", file_drive.to_uppercase()))
+            PathBuf::from(format!("{}\\.wain-restore", file_drive.to_uppercase()))
         }
         _ => default_root.to_path_buf(),
     }
@@ -358,10 +358,10 @@ mod tests {
 
     #[test]
     fn other_drives_get_their_own_bin() {
-        let default = Path::new("C:\\Users\\Ray\\AppData\\Local\\BPZ Hub\\restore-bin");
+        let default = Path::new("C:\\Users\\Ray\\AppData\\Local\\Wain Hub\\restore-bin");
         assert_eq!(
             bin_root_for(Path::new("D:\\SteamLibrary\\x"), default),
-            PathBuf::from("D:\\.bpz-restore")
+            PathBuf::from("D:\\.wain-restore")
         );
         assert_eq!(bin_root_for(Path::new("c:\\Temp\\x"), default), default);
     }

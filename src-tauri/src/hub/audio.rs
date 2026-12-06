@@ -87,6 +87,8 @@ pub fn audio_open(target: String, state: State<'_, HubState>) -> HubResult<()> {
         "apo-download" => "https://sourceforge.net/projects/equalizerapo/",
         "vbcable-download" => "https://vb-audio.com/Cable/",
         "apo-configurator" => "C:\\Program Files\\EqualizerAPO\\Configurator.exe",
+        "app-installer" => "ms-windows-store://pdp/?productid=9NBLGGH4NNS1",
+        "nvidia-app" => "https://www.nvidia.com/en-au/software/nvidia-app/",
         _ => return Err(bpz_core::HubError::msg("Unknown link.")),
     };
     process::open(allowed)

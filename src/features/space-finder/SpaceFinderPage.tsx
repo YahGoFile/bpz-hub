@@ -49,7 +49,7 @@ export function SpaceFinderPage() {
         <div className="flex items-center gap-2.5 rounded-md bg-soft px-3.5 py-2 text-[13px] text-acc">
           <Info size={15} />
           <span>
-            <b className="font-semibold">Preview with sample data.</b> <span className="text-ink">Inside BPZ Hub on Windows this shows your real drives.</span>
+            <b className="font-semibold">Preview with sample data.</b> <span className="text-ink">Inside Wain Hub on Windows this shows your real drives.</span>
           </span>
         </div>
       )}

@@ -35,11 +35,11 @@ export function Sidebar() {
   return (
     <aside className="row-span-2 flex flex-col overflow-hidden border-r border-line bg-side">
       <div data-tauri-drag-region className={`flex h-12 shrink-0 items-center gap-2.5 ${collapsed ? "justify-center" : "pl-5 pr-3"}`}>
-        <div className="grid size-7 shrink-0 place-items-center rounded-[7px] bg-acc text-on font-display text-[19px] font-bold leading-none">B</div>
+        <div className="grid size-7 shrink-0 place-items-center rounded-[7px] bg-acc text-on font-display text-[19px] font-bold leading-none">W</div>
         {!collapsed && (
           <>
             <div data-tauri-drag-region className="flex-1 whitespace-nowrap font-display text-[22px] font-bold leading-none">
-              BPZ<small className="ml-1 font-sans text-[10px] font-semibold tracking-[0.12em] text-mute">HUB</small>
+              WAIN<small className="ml-1 font-sans text-[10px] font-semibold tracking-[0.12em] text-mute">HUB</small>
             </div>
             <button type="button" onClick={toggleSidebar} aria-label="Collapse sidebar (Ctrl B)" className="grid size-8 place-items-center rounded-md text-faint hover:bg-hover hover:text-ink">
               <PanelLeft size={16} />
@@ -65,7 +65,7 @@ export function Sidebar() {
           {!collapsed && (
             <div className="leading-tight">
               <b className="block text-[13px] font-medium">Ray</b>
-              <small className="text-xs text-faint">BPZ Hub 0.1.0</small>
+              <small className="text-xs text-faint">Wain Hub 0.1.0</small>
             </div>
           )}
         </div>

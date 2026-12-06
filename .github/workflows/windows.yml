@@ -1,6 +1,6 @@
-# Builds and tests BPZ Hub on a real Windows machine on every push to main,
+# Builds and tests Wain Hub on a real Windows machine on every push to main,
 # then publishes the installer as the "latest" release. Ray installs with
-# Install BPZ Hub.bat (or the release page): no build tools needed on the PC.
+# Install Wain Hub.bat (or the release page): no build tools needed on the PC.
 name: Windows build
 
 on:
@@ -69,6 +69,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           $exe = Get-ChildItem target/release/bundle/nsis/*.exe | Select-Object -First 1
-          Copy-Item $exe.FullName BPZ-Hub-Setup.exe
+          Copy-Item $exe.FullName Wain-Hub-Setup.exe
           gh release delete latest --yes --cleanup-tag 2>$null
-          gh release create latest BPZ-Hub-Setup.exe --title "BPZ Hub (latest build)" --notes "Built from $env:GITHUB_SHA. Run BPZ-Hub-Setup.exe to install or update." --prerelease
+          gh release create latest Wain-Hub-Setup.exe --title "Wain Hub (latest build)" --notes "Built from $env:GITHUB_SHA. Run Wain-Hub-Setup.exe to install or update." --prerelease

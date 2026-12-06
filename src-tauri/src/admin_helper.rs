@@ -1,9 +1,9 @@
-//! Admin only when needed (see Standards): BPZ Hub itself never runs as
+//! Admin only when needed (see Standards): Wain Hub itself never runs as
 //! admin. For clean-ups that need it (Windows temp, Windows Update files) it
 //! starts a second copy of itself as admin with
 //! `--bpz-admin-clean <request.json> <report.json>`, which runs only the
 //! named *built-in* rules and exits. The request can't name paths, so even a
-//! tampered request file can only run BPZ Hub's own rules.
+//! tampered request file can only run Wain Hub's own rules.
 
 use bpz_storage::rules::{clean, CleanRequest, RuleSet, SystemEnv};
 use bpz_storage::safety::Safety;
@@ -24,15 +24,22 @@ pub struct AdminRequest {
 /// Turns an "All users" startup app on/off: `--bpz-admin-startup <id> <1|0>`.
 /// Only ever writes Windows' StartupApproved flag for that one entry.
 pub const STARTUP_FLAG: &str = "--bpz-admin-startup";
-/// Writes BPZ Hub's mic preset into Equalizer APO: `--bpz-admin-apo <mic-name-file> <1|0>`.
-/// The content is BPZ Hub's built-in preset; only the mic name comes from the file.
+/// Writes Wain Hub's mic preset into Equalizer APO: `--bpz-admin-apo <mic-name-file> <1|0>`.
+/// The content is Wain Hub's built-in preset; only the mic name comes from the file.
 pub const APO_FLAG: &str = "--bpz-admin-apo";
+
+/// Sets one built-in tweak's own registry values: `--bpz-admin-tweak <id> <values.json>`.
+pub const TWEAK_FLAG: &str = "--bpz-admin-tweak";
+/// Sets DNS servers on one connected adapter: `--bpz-admin-dns <adapter> <auto|ip,ip>`.
+pub const DNS_FLAG: &str = "--bpz-admin-dns";
 
 /// Returns `Some(exit code)` when this process was started as the helper.
 pub fn handle(args: &[String]) -> Option<i32> {
     match args.get(1).map(String::as_str) {
         Some(STARTUP_FLAG) => return Some(startup(args)),
         Some(APO_FLAG) => return Some(apo(args)),
+        Some(TWEAK_FLAG) => return Some(tweak(args)),
+        Some(DNS_FLAG) => return Some(dns(args)),
         _ => {}
     }
     if args.get(1).map(String::as_str) != Some(FLAG) {
@@ -108,6 +115,57 @@ fn apo(args: &[String]) -> i32 {
     if result.is_ok() { 0 } else { 4 }
 }
 
+type Values = Vec<(String, String, String, Option<String>)>;
+
+fn tweak(args: &[String]) -> i32 {
+    let (Some(id), Some(file)) = (args.get(2), args.get(3)) else { return 2 };
+    let Some(tweak) = bpz_core::optimize::tweaks::find(id) else { return 3 };
+    let Ok(text) = std::fs::read_to_string(file) else { return 3 };
+    let Ok(values) = serde_json::from_str::<Values>(&text) else { return 3 };
+    // `write` refuses anything that isn't one of this tweak's own values.
+    match bpz_core::optimize::tweaks::write(tweak, &values) {
+        Ok(()) => 0,
+        Err(_) => 4,
+    }
+}
+
+fn dns(args: &[String]) -> i32 {
+    use bpz_core::cmd;
+    let (Some(adapter), Some(servers)) = (args.get(2), args.get(3)) else { return 2 };
+    let adapters = cmd::run("ipconfig", &["/all"]).map(|o| bpz_core::net::info::parse_ipconfig(&o)).unwrap_or_default();
+    if !adapters.iter().any(|a| &a.name == adapter) {
+        return 3;
+    }
+    let result = if servers == "auto" {
+        cmd::run("netsh", &["interface", "ipv4", "set", "dnsservers", adapter, "dhcp"]).map(|_| ())
+    } else {
+        let Some(list) = bpz_core::net::dns::valid_servers(servers) else { return 3 };
+        let first = list[0].to_string();
+        let mut r = cmd::run("netsh", &["interface", "ipv4", "set", "dnsservers", adapter, "static", &first, "primary", "validate=no"]).map(|_| ());
+        for (i, ip) in list.iter().enumerate().skip(1) {
+            if r.is_ok() {
+                let index = format!("index={}", i + 1);
+                r = cmd::run("netsh", &["interface", "ipv4", "add", "dnsservers", adapter, &ip.to_string(), &index, "validate=no"]).map(|_| ());
+            }
+        }
+        r
+    };
+    let _ = cmd::run("ipconfig", &["/flushdns"]);
+    if result.is_ok() { 0 } else { 4 }
+}
+
+pub fn run_tweak_elevated(id: &str, values: &Values) -> bpz_core::error::Result<()> {
+    let file = std::env::temp_dir().join(format!("bpz-tweak-{}.json", std::process::id()));
+    std::fs::write(&file, serde_json::to_string(values).unwrap_or_default()).map_err(|e| bpz_core::HubError::io("Couldn't prepare the tweak", e))?;
+    let result = elevated(&format!("{TWEAK_FLAG} {id} \"{}\"", file.display()));
+    let _ = std::fs::remove_file(&file);
+    result
+}
+
+pub fn run_dns_elevated(adapter: &str, servers: &str) -> bpz_core::error::Result<()> {
+    elevated(&format!("{DNS_FLAG} \"{adapter}\" {servers}"))
+}
+
 fn elevated(args: &str) -> bpz_core::error::Result<()> {
     let exe = std::env::current_exe().map_err(|e| bpz_core::HubError::msg(e.to_string()))?;
     match bpz_storage::win::run_elevated_and_wait(&exe.display().to_string(), args) {
@@ -140,6 +198,8 @@ mod tests {
     fn startup_helper_only_touches_all_users_entries() {
         assert_eq!(handle(&["x".into(), STARTUP_FLAG.into(), "HKCU|Run|Discord".into(), "0".into()]), Some(3));
         assert_eq!(handle(&["x".into(), APO_FLAG.into()]), Some(2));
+        assert_eq!(handle(&["x".into(), TWEAK_FLAG.into(), "not-a-tweak".into(), "f".into()]), Some(3));
+        assert_eq!(handle(&["x".into(), DNS_FLAG.into(), "No Such Adapter".into(), "1.1.1.1".into()]), Some(3));
     }
 
     #[test]

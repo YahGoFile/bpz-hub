@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Copy, Dices, Flag, Gauge, HardDrive, History, Palette, Play, Rocket, Route, Search, Sparkles, Stethoscope, Trash2, Wrench, type LucideIcon } from "lucide-react";
+import { ArrowUpCircle, Copy, Dices, EyeOff, Flag, PackagePlus, Wand2, Gauge, HardDrive, History, Palette, Play, Rocket, Route, Search, Sparkles, Stethoscope, Trash2, Wrench, type LucideIcon } from "lucide-react";
 import { cleanFivemCache, joinServer } from "../features/fivem/fivemActions";
 import { useSpaceFinder } from "../features/space-finder/store";
 import { useApp, type ThemeId } from "./appStore";
@@ -43,6 +43,12 @@ export function commandList(): Command[] {
     { group: "Actions", title: "Speed test", hint: "Download, upload and ping", icon: Gauge, run: page("network") },
     { group: "Actions", title: "Lag finder", hint: "Where your ping comes from", icon: Route, run: page("network") },
     { group: "Actions", title: "Pick a game for me", hint: "Suggests what to play tonight", icon: Dices, run: page("games") },
+    { group: "Actions", title: "Install an app", hint: "Search any app, or install a bundle", icon: PackagePlus, run: page("apps") },
+    { group: "Actions", title: "Update all apps", hint: "See which apps have updates and update them", icon: ArrowUpCircle, run: page("apps") },
+    { group: "Actions", title: "Windows tweaks", hint: "Game Mode, mouse acceleration, GPU scheduling…", icon: Wand2, run: () => { app.go("optimize"); app.setOptimizeTab("tweaks"); } },
+    { group: "Actions", title: "Test DNS speed", hint: "Find the fastest DNS and switch to it", icon: Gauge, run: page("network") },
+    { group: "Actions", title: app.streamMode ? "Stream mode off" : "Stream mode on", hint: "Hide names and addresses on screen", icon: EyeOff, run: () => app.setStreamMode(!app.streamMode) },
+    { group: "Actions", title: "Share my week", hint: "Weekly wrap picture for Discord", icon: Dices, run: page("games") },
     { group: "Actions", title: "Startup apps", hint: "Turn off apps that slow Windows down", icon: Rocket, run: () => { app.go("optimize"); app.setOptimizeTab("startup"); } },
     {
       group: "Actions",
@@ -60,7 +66,7 @@ export function commandList(): Command[] {
     {
       group: "Actions",
       title: "Undo history",
-      hint: "Everything BPZ Hub changed, with Undo",
+      hint: "Everything Wain Hub changed, with Undo",
       icon: History,
       run: () => {
         app.go("optimize");

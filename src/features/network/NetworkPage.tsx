@@ -5,6 +5,8 @@ import { PageHead, Sparkline, errorText, usePoll, useLoad } from "../../componen
 import { toast } from "../../components/toasts";
 import { formatDate } from "../../lib/format";
 import { hub } from "../hub/api";
+import { useApp } from "../../app/appStore";
+import { DnsCard } from "./DnsCard";
 import type { Hop, SpeedProgress, SpeedResult, TargetStatus, TraceResult } from "../hub/types";
 
 const ms = (v: number | null | undefined) => (v === null || v === undefined ? "–" : `${Math.round(v)} ms`);
@@ -103,6 +105,8 @@ function SpeedTest() {
 
 function ConnectionCard() {
   const conn = useLoad(() => hub.connection());
+  const stream = useApp((s) => s.streamMode);
+  const m = (v: string) => (stream ? "hidden" : v);
   const a = conn.data?.active;
   return (
     <Card className="gap-3">
@@ -119,16 +123,16 @@ function ConnectionCard() {
           <dt className="text-mute">Adapter</dt>
           <dd className="truncate">{a.description}</dd>
           <dt className="text-mute">IP address</dt>
-          <dd className="font-mono text-xs">{a.ipv4.join(", ") || "–"}</dd>
+          <dd className="font-mono text-xs">{m(a.ipv4.join(", ")) || "–"}</dd>
           <dt className="text-mute">Router</dt>
-          <dd className="font-mono text-xs">{a.gateway.filter((g) => g.includes(".")).join(", ") || "–"}</dd>
+          <dd className="font-mono text-xs">{m(a.gateway.filter((g) => g.includes(".")).join(", ")) || "–"}</dd>
           <dt className="text-mute">DNS</dt>
           <dd className="font-mono text-xs">{a.dns.join(", ") || "–"}</dd>
           {conn.data?.wifi && (
             <>
               <dt className="text-mute">Wi-Fi</dt>
               <dd className="text-xs">
-                {conn.data.wifi.ssid} · {conn.data.wifi.band || conn.data.wifi.radio} · {conn.data.wifi.signal ?? "?"}% signal
+                {m(conn.data.wifi.ssid)} · {conn.data.wifi.band || conn.data.wifi.radio} · {conn.data.wifi.signal ?? "?"}% signal
               </dd>
             </>
           )}
@@ -140,6 +144,7 @@ function ConnectionCard() {
 }
 
 function PingMonitor() {
+  const stream = useApp((s) => s.streamMode);
   const [targets, setTargets] = useState<TargetStatus[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -176,7 +181,7 @@ function PingMonitor() {
           <li key={t.target.address} className="flex items-center gap-3 border-t border-line py-2.5 first:border-t-0">
             <span className="min-w-0 flex-1">
               <b className="block truncate text-[13px] font-medium">{t.target.name}</b>
-              <small className="font-mono text-[11px] text-faint">{t.target.address}</small>
+              <small className="font-mono text-[11px] text-faint">{stream ? "address hidden" : t.target.address}</small>
             </span>
             <Sparkline values={t.history.map(([, p]) => p)} />
             <span className="w-[120px] text-right">
@@ -298,6 +303,9 @@ export function NetworkPage() {
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <PingMonitor />
         <LagFinder />
+      </div>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <DnsCard />
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-//! Small JSON files in BPZ Hub's data folder (settings, history).
+//! Small JSON files in Wain Hub's data folder (settings, history).
 
 use crate::error::{HubError, Result};
 use serde::{de::DeserializeOwned, Serialize};

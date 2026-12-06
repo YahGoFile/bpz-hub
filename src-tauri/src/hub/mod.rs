@@ -2,6 +2,7 @@
 //! Optimize extras and Get race-ready. Logic lives in `bpz-core`; this layer
 //! holds state, settings and the background watcher.
 
+pub mod apps;
 pub mod audio;
 pub mod fivem;
 pub mod games;
@@ -29,6 +30,21 @@ use tauri::{AppHandle, Emitter, Manager};
 
 pub type HubResult<T> = Result<T, HubError>;
 
+/// Weekly clean-up of safe Quick wins, only when the PC is idle.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct AutoClean {
+    pub enabled: bool,
+    pub every_days: u32,
+    pub last_run: i64,
+}
+
+impl Default for AutoClean {
+    fn default() -> Self {
+        AutoClean { enabled: false, every_days: 7, last_run: 0 }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Alerts {
@@ -44,7 +60,7 @@ impl Default for Alerts {
     }
 }
 
-/// Saved in settings.json in BPZ Hub's data folder.
+/// Saved in settings.json in Wain Hub's data folder.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct HubSettings {
@@ -61,6 +77,7 @@ pub struct HubSettings {
     /// Apps Get race-ready closes (it asks first).
     pub race_ready_close: Vec<String>,
     pub alerts: Alerts,
+    pub auto_clean: AutoClean,
 }
 
 impl Default for HubSettings {
@@ -79,6 +96,7 @@ impl Default for HubSettings {
             custom_games: Vec::new(),
             race_ready_close: vec!["chrome.exe".into(), "msedge.exe".into(), "EpicGamesLauncher.exe".into()],
             alerts: Alerts::default(),
+            auto_clean: AutoClean::default(),
         }
     }
 }
@@ -110,6 +128,10 @@ pub struct HubState {
     #[cfg_attr(not(windows), allow(dead_code))]
     pub smart_mix: Mutex<SmartMix>,
     pub speed_cancel: AtomicBool,
+    /// One winget job at a time.
+    pub installing: AtomicBool,
+    /// winget list, cached for a minute (it takes a few seconds).
+    pub installed_cache: Mutex<Option<(i64, Vec<bpz_core::apps::winget::Package>)>>,
     pub trace_running: AtomicBool,
 }
 
@@ -127,6 +149,8 @@ impl HubState {
             games: Mutex::new(Vec::new()),
             smart_mix: Mutex::new(SmartMix::default()),
             speed_cancel: AtomicBool::new(false),
+            installing: AtomicBool::new(false),
+            installed_cache: Mutex::new(None),
             trace_running: AtomicBool::new(false),
         }
     }

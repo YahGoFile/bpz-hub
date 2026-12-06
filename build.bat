@@ -1,8 +1,8 @@
 @echo off
-REM Builds the BPZ Hub installer on this PC. Double-click to run.
-REM Quicker: "Install BPZ Hub.bat" downloads the installer GitHub already built.
+REM Builds the Wain Hub installer on this PC. Double-click to run.
+REM Quicker: "Install Wain Hub.bat" downloads the installer GitHub already built.
 cd /d "%~dp0"
-title BPZ Hub build
+title Wain Hub build
 
 call scripts\ensure-tools.bat
 if errorlevel 1 goto :error

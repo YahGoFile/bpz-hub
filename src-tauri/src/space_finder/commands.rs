@@ -569,3 +569,31 @@ pub fn sf_open_disk_cleanup() -> CmdResult<()> {
         .map(|_| ())
         .map_err(|e| StorageError::Refused(format!("Couldn't open Disk Cleanup: {e}")))
 }
+
+/// Weekly auto clean: safe, non-admin Quick wins only, into the restore bin
+/// (so Undo history can put it back). Returns bytes freed.
+pub fn auto_clean(paths: &AppPaths) -> Result<u64, bpz_storage::error::StorageError> {
+    let rules = RuleSet::builtin()?;
+    let env = SystemEnv::detect();
+    let safety = safety();
+    // FiveM's server cache is left alone: clearing it weekly would mean long loading screens.
+    let ids: Vec<String> = rules
+        .rules
+        .iter()
+        .filter(|r| r.safety == bpz_storage::rules::SafetyLevel::Safe && !r.admin && r.id != "fivem-cache")
+        .map(|r| r.id.clone())
+        .collect();
+    let report = clean(&CleanRequest {
+        rules: &rules,
+        rule_ids: &ids,
+        env: &env,
+        safety: &safety,
+        default_bin: &paths.restore_bin,
+        elevated: false,
+        now: SystemTime::now(),
+        label: "Weekly auto clean",
+    })?;
+    let batches = report.batches.iter().map(|b| b.id.clone()).collect();
+    log(paths, "clean", "Weekly auto clean".into(), report.cleaned_bytes, batches);
+    Ok(report.cleaned_bytes)
+}

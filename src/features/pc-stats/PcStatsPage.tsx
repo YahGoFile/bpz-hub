@@ -175,7 +175,7 @@ export function PcStatsPage() {
                   <td className="py-2 font-mono">{formatBytes(p.memory)}</td>
                   <td className="py-2 pr-4 text-right">
                     {p.protected ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-faint" title="Part of Windows: BPZ Hub never closes it">
+                      <span className="inline-flex items-center gap-1 text-xs text-faint" title="Part of Windows: Wain Hub never closes it">
                         <Lock size={12} /> Windows
                       </span>
                     ) : (

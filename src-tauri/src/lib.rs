@@ -1,4 +1,4 @@
-//! BPZ Hub app. Each feature is a folder with its own commands; this file
+//! Wain Hub app. Each feature is a folder with its own commands; this file
 //! only wires them up.
 
 pub mod admin_helper;
@@ -34,6 +34,24 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             system::sys_snapshot,
             hub::hub_settings,
+            hub::apps::apps_catalog,
+            hub::apps::apps_search,
+            hub::apps::apps_installed,
+            hub::apps::apps_updates,
+            hub::apps::apps_run,
+            hub::apps::apps_install_file,
+            hub::optimize::opt_tweaks,
+            hub::optimize::opt_tweak_set,
+            hub::net::net_dns,
+            hub::net::net_dns_bench,
+            hub::net::net_dns_set,
+            hub::fivem::fivem_heatmap,
+            hub::fivem::fivem_badges,
+            hub::fivem::fivem_backups,
+            hub::fivem::fivem_backup_now,
+            hub::fivem::fivem_backup_restore,
+            hub::games::games_wrap,
+            hub::games::games_save_png,
             hub::hub_save_settings,
             hub::games::games_list,
             hub::games::games_cover,
@@ -113,5 +131,5 @@ pub fn run() {
             space_finder::commands::sf_open_disk_cleanup,
         ])
         .run(tauri::generate_context!())
-        .expect("BPZ Hub failed to start");
+        .expect("Wain Hub failed to start");
 }

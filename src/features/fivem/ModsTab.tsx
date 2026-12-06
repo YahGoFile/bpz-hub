@@ -1,10 +1,55 @@
 import { useState } from "react";
-import { Layers, Save, Trash2 } from "lucide-react";
+import { Archive, Layers, RotateCcw, Save, Trash2 } from "lucide-react";
 import { Button, Card, Chip, Skeleton } from "../../components/ui";
 import { LoadError, Toggle, errorText, useLoad } from "../../components/kit";
 import { toast } from "../../components/toasts";
 import { formatBytes, timeAgo } from "../../lib/format";
 import { hub } from "../hub/api";
+
+function Backups({ running, onRestored }: { running: boolean; onRestored: () => void }) {
+  const backups = useLoad(() => hub.modBackups());
+  const [busy, setBusy] = useState(false);
+  const now = Math.floor(Date.now() / 1000);
+  const run = async (job: () => Promise<unknown>, done: string) => {
+    setBusy(true);
+    try {
+      await job();
+      await backups.reload();
+      onRestored();
+      toast({ tone: "good", title: done });
+    } catch (e) {
+      toast({ tone: "bad", title: "Backup didn't work", body: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Card className="gap-3 self-start">
+      <div className="flex items-center gap-2">
+        <Archive size={16} className="text-acc" />
+        <h3 className="flex-1 font-semibold">Mod backups</h3>
+        <Button size="s" disabled={busy} onClick={() => void run(() => hub.backupMods(), "Mods backed up")}>
+          {busy ? "Working…" : "Back up now"}
+        </Button>
+      </div>
+      <p className="text-xs text-mute">A full copy of mods and plugins. Restoring backs up what's there first, so it's undoable. Keeps the newest 5.</p>
+      <ul className="flex flex-col gap-1.5">
+        {backups.data?.map((b) => (
+          <li key={b.id} className="flex items-center gap-2 rounded-md border border-line px-3 py-2">
+            <span className="min-w-0 flex-1">
+              <b className="block text-[13px] font-medium">{timeAgo(b.created, now)}</b>
+              <small className="text-xs text-faint">{formatBytes(b.size)}</small>
+            </span>
+            <Button size="s" look="ghost" icon={<RotateCcw size={13} />} disabled={busy || running} onClick={() => void run(() => hub.restoreMods(b.id), "Backup restored")}>
+              Restore
+            </Button>
+          </li>
+        ))}
+        {backups.data?.length === 0 && <li className="text-xs text-faint">No backups yet.</li>}
+      </ul>
+    </Card>
+  );
+}
 
 export function ModsTab() {
   const mods = useLoad(() => hub.mods());
@@ -41,8 +86,8 @@ export function ModsTab() {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <div className="flex flex-col gap-4">
+    <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="flex flex-col gap-4 xl:row-span-2">
         {data.fivemRunning && <p className="rounded-md bg-warn-soft px-3 py-2 text-[13px] text-warn">FiveM is open. Close it to switch mods; files in use can't be moved.</p>}
         {kinds.map(({ kind, title, hint }) => {
           const items = data.items.filter((m) => m.kind === kind);
@@ -75,7 +120,7 @@ export function ModsTab() {
           <Layers size={16} className="text-acc" />
           <h3 className="flex-1 font-semibold">Mod sets</h3>
         </div>
-        <p className="text-xs text-mute">Save what's on now as a set, then switch in one click. Turned-off mods move to FiveM.app\bpz-disabled, nothing is deleted.</p>
+        <p className="text-xs text-mute">Save what's on now as a set, then switch in one click. Turned-off mods move to FiveM.app\wain-disabled, nothing is deleted.</p>
         <ul className="flex flex-col gap-1.5">
           {Object.entries(data.sets.sets).map(([set, ids]) => (
             <li key={set} className="flex items-center gap-2 rounded-md border border-line px-3 py-2">
@@ -98,6 +143,9 @@ export function ModsTab() {
         </div>
         <small className="text-xs text-faint">Tip: make a "Clean" set with nothing on for pure-mode servers.</small>
       </Card>
+      <div className="xl:col-start-2">
+        <Backups running={data.fivemRunning} onRestored={() => void mods.reload()} />
+      </div>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "BPZ Hub",
+  "productName": "Wain Hub",
   "version": "0.1.0",
   "identifier": "com.bpz.hub",
   "build": {
@@ -13,7 +13,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "BPZ Hub",
+        "title": "Wain Hub",
         "width": 1600,
         "height": 1000,
         "minWidth": 1100,

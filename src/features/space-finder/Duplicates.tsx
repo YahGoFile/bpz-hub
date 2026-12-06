@@ -119,7 +119,7 @@ export function Duplicates() {
           <p className="text-[13px] text-hi-mute">{dupes.length === 1 ? "1 file you have more than once" : `${dupes.length} files you have more than once`}</p>
         </Card>
         <p className="text-[13px] text-mute max-w-[520px]">
-          Pick the copy to keep in each group. The others go to the Recycle Bin. BPZ Hub always keeps at least one.
+          Pick the copy to keep in each group. The others go to the Recycle Bin. Wain Hub always keeps at least one.
         </p>
         <Button className="ml-auto" icon={<Search size={15} />} onClick={() => void startDupes()}>
           Look again

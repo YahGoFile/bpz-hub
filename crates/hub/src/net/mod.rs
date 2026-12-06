@@ -1,3 +1,4 @@
+pub mod dns;
 pub mod info;
 pub mod ping;
 pub mod speed;
@@ -7,7 +8,7 @@ pub mod trace;
 pub fn agent(timeout_secs: u64) -> ureq::Agent {
     ureq::Agent::config_builder()
         .timeout_global(Some(std::time::Duration::from_secs(timeout_secs)))
-        .user_agent("BPZHub/0.1 (+https://github.com/YahGoFile/bpz-hub)")
+        .user_agent("WainHub/0.1 (+https://github.com/YahGoFile/bpz-hub)")
         .http_status_as_error(false)
         .build()
         .into()

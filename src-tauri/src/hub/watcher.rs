@@ -4,7 +4,7 @@
 
 use super::{notify, HubState};
 use bpz_core::fivem::watch::{self, Observation, ServerEvent, Session};
-use bpz_core::games::PlayLog;
+use bpz_core::games::{GameSession, PlayLog};
 use bpz_core::net::ping;
 use bpz_core::{fivem, json_store, now_secs, process};
 use std::collections::{HashMap, VecDeque};
@@ -44,6 +44,9 @@ pub fn start(app: AppHandle) {
                 }
                 if memory.tick % 15 == 7 {
                     pings(&main, &state, &mut memory);
+                }
+                if memory.tick % 1800 == 900 {
+                    auto_clean(&main, &state, &memory);
                 }
                 memory.tick += 1;
                 std::thread::sleep(TICK);
@@ -109,6 +112,14 @@ fn games(app: &AppHandle, state: &HubState, memory: &mut Memory, procs: &[proces
                 let mut log: PlayLog = json_store::load(&state.file("playlog.json"));
                 log.add(&game.id, now, ((now - start) / 60).max(0) as u64);
                 let _ = json_store::save(&state.file("playlog.json"), &log);
+                if now - start >= 60 {
+                    let path = state.file("game-sessions.json");
+                    let mut sessions: Vec<GameSession> = json_store::load(&path);
+                    sessions.push(GameSession { game_id: game.id.clone(), name: game.name.clone(), start, end: now });
+                    let keep = sessions.len().saturating_sub(1000);
+                    sessions.drain(..keep);
+                    let _ = json_store::save(&path, &sessions);
+                }
                 let session = state.session.lock().ok().and_then(|mut s| if s.as_ref().is_some_and(|x| x.game_id == game.id) { s.take() } else { None });
                 if let Some(session) = session {
                     let undone = super::race::undo(state, &session);
@@ -196,6 +207,29 @@ fn server(app: &AppHandle, state: &HubState, memory: &mut Memory) {
         }
     }
     memory.next_server_poll = now + if online { 30 } else { 5 };
+}
+
+/// Weekly clean, only when nothing's being played and the CPU is quiet.
+fn auto_clean(app: &AppHandle, state: &HubState, memory: &Memory) {
+    let mut settings = state.settings();
+    let now = now_secs();
+    if !settings.auto_clean.enabled || now - settings.auto_clean.last_run < settings.auto_clean.every_days.max(1) as i64 * 86_400 {
+        return;
+    }
+    let busy = memory.fivem_started.is_some() || !memory.games_running.is_empty();
+    let cpu: Vec<f32> = state.samples.lock().map(|s| s.iter().rev().take(60).map(|(_, x)| x.cpu).collect()).unwrap_or_default();
+    let quiet = !cpu.is_empty() && cpu.iter().sum::<f32>() / (cpu.len() as f32) < 20.0;
+    if busy || !quiet {
+        return;
+    }
+    let paths = tauri::Manager::state::<crate::paths::AppPaths>(app);
+    if let Ok(bytes) = crate::space_finder::commands::auto_clean(&paths) {
+        settings.auto_clean.last_run = now;
+        let _ = state.save_settings(settings);
+        if bytes > 0 {
+            notify(app, "clean", "good", format!("Weekly clean freed {:.1} GB", bytes as f64 / 1e9), Some("Safe caches and temp files only. Undo in Optimize, Undo history.".into()));
+        }
+    }
 }
 
 fn pings(app: &AppHandle, state: &HubState, memory: &mut Memory) {

@@ -2,7 +2,7 @@ use super::{blocking, HubResult, HubState};
 use base64::Engine;
 use bpz_core::games::pick::{self, Pick};
 use bpz_core::games::profiles::{ActiveSession, GameProfile};
-use bpz_core::games::{epic, sort, steam, CustomGame, Game, PlayLog};
+use bpz_core::games::{epic, sort, steam, CustomGame, Game, GameSession, PlayLog, Wrap};
 use bpz_core::{json_store, process, HubError};
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, State};
@@ -99,4 +99,21 @@ pub fn games_set_profile(id: String, profile: GameProfile, state: State<'_, HubS
 #[tauri::command]
 pub fn games_active(state: State<'_, HubState>) -> Option<ActiveSession> {
     state.session.lock().ok().and_then(|s| s.clone())
+}
+
+#[tauri::command]
+pub fn games_wrap(utc_offset: i64, state: State<'_, HubState>) -> Wrap {
+    let games: Vec<GameSession> = json_store::load(&state.file("game-sessions.json"));
+    bpz_core::games::wrap(&games, &super::fivem::sessions(&state), bpz_core::now_secs(), utc_offset)
+}
+
+/// Saves the weekly wrap picture where Ray chose (from the save dialog).
+#[tauri::command]
+pub fn games_save_png(path: PathBuf, data: String) -> HubResult<()> {
+    if !path.to_string_lossy().to_ascii_lowercase().ends_with(".png") {
+        return Err(HubError::msg("Save it as a .png file."));
+    }
+    let b64 = data.split_once(',').map(|(_, b)| b).unwrap_or(&data);
+    let bytes = base64::engine::general_purpose::STANDARD.decode(b64).map_err(|_| HubError::msg("The picture didn't come through."))?;
+    std::fs::write(&path, bytes).map_err(|e| HubError::io("Couldn't save the picture", e))
 }

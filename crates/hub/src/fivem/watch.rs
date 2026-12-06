@@ -1,4 +1,4 @@
-//! Restart watch, crew radar and "your week" from what BPZ Hub observes.
+//! Restart watch, crew radar and "your week" from what Wain Hub observes.
 
 use serde::{Deserialize, Serialize};
 
@@ -157,9 +157,120 @@ pub fn week(sessions: &[Session], now: i64, utc_offset: i64) -> Week {
     Week { hours: per_day.iter().sum(), sessions: count, longest_mins: longest, streak, per_day }
 }
 
+/// Average players by weekday (Monday first) and hour, from 4 weeks of samples.
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Heatmap {
+    /// [weekday][hour] average players, None where nothing was seen.
+    pub cells: Vec<Vec<Option<f64>>>,
+    pub quietest: Option<String>,
+    pub busiest: Option<String>,
+}
+
+const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+fn hour_label(h: usize) -> String {
+    match h {
+        0 => "12 am".into(),
+        12 => "12 pm".into(),
+        h if h < 12 => format!("{h} am"),
+        h => format!("{} pm", h - 12),
+    }
+}
+
+pub fn heatmap(samples: &[Observation], utc_offset: i64) -> Heatmap {
+    let mut sum = [[0f64; 24]; 7];
+    let mut count = [[0u32; 24]; 7];
+    for s in samples.iter().filter(|s| s.online) {
+        let local = s.at + utc_offset;
+        let day = ((local.div_euclid(DAY) + 3).rem_euclid(7)) as usize;
+        let hour = (local.rem_euclid(DAY) / 3600) as usize;
+        sum[day][hour] += s.players as f64;
+        count[day][hour] += 1;
+    }
+    let cells: Vec<Vec<Option<f64>>> = (0..7).map(|d| (0..24).map(|h| (count[d][h] > 0).then(|| sum[d][h] / count[d][h] as f64)).collect()).collect();
+    let mut seen: Vec<(usize, usize, f64)> = Vec::new();
+    for (d, row) in cells.iter().enumerate() {
+        for (h, v) in row.iter().enumerate() {
+            if let Some(v) = v {
+                seen.push((d, h, *v));
+            }
+        }
+    }
+    let describe = |(d, h, v): (usize, usize, f64)| format!("{} {} (about {} players)", WEEKDAYS[d], hour_label(h), v.round());
+    let quietest = seen.iter().copied().min_by(|a, b| a.2.total_cmp(&b.2)).map(describe);
+    let busiest = seen.iter().copied().max_by(|a, b| a.2.total_cmp(&b.2)).map(describe);
+    Heatmap { cells, quietest, busiest }
+}
+
+/// Times the server came back online (from the samples).
+pub fn comebacks(samples: &[Observation]) -> Vec<i64> {
+    samples.windows(2).filter(|w| !w[0].online && w[1].online).map(|w| w[1].at).collect()
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Badge {
+    pub id: String,
+    pub name: String,
+    pub how: String,
+    pub earned: bool,
+    /// Progress text, e.g. "3 of 7 days".
+    pub progress: Option<String>,
+}
+
+/// Fun unlocks from play sessions, restarts and crash-free days.
+pub fn badges(sessions: &[Session], comebacks: &[i64], days_since_crash: Option<i64>, now: i64, utc_offset: i64) -> Vec<Badge> {
+    let b = |id: &str, name: &str, how: &str, earned: bool, progress: Option<String>| Badge { id: id.into(), name: name.into(), how: how.into(), earned, progress };
+    let first_in = sessions.iter().any(|s| comebacks.iter().any(|c| s.start >= *c && s.start - c <= 120));
+    let night_owl = sessions.iter().any(|s| {
+        let hour = |t: i64| (t + utc_offset).rem_euclid(DAY) / 3600;
+        (s.end - s.start) >= 1800 && (hour(s.start) < 4 || hour(s.end - 1) < 4 || (s.end - s.start) >= DAY)
+    });
+    let longest = sessions.iter().map(|s| s.end - s.start).max().unwrap_or(0);
+    let streak = week(sessions, now, utc_offset).streak;
+    let total_hours: f64 = sessions.iter().map(|s| (s.end - s.start) as f64 / 3600.0).sum();
+    let clean = days_since_crash.unwrap_or(0);
+    vec![
+        b("first-in", "First in", "Join within 2 minutes of a server restart", first_in, None),
+        b("night-owl", "Night owl", "Play past midnight for 30+ minutes", night_owl, None),
+        b("marathon", "Marathon", "One session of 4 hours or more", longest >= 4 * 3600, Some(format!("Longest {} h {} min", longest / 3600, (longest % 3600) / 60))),
+        b("streak", "On a roll", "Play 7 days in a row", streak >= 7, Some(format!("{} of 7 days", streak.min(7)))),
+        b("regular", "Regular", "20 sessions", sessions.len() >= 20, Some(format!("{} of 20", sessions.len().min(20)))),
+        b("century", "Century", "100 hours on FiveM", total_hours >= 100.0, Some(format!("{:.0} of 100 h", total_hours.min(100.0)))),
+        b("clean-machine", "Clean machine", "7 days without a FiveM crash", clean >= 7, Some(format!("{} of 7 days", clean.min(7)))),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn heatmap_finds_busy_and_quiet_hours() {
+        // Day 18995 is a Monday. Monday 9 pm busy, Monday 5 am quiet (UTC offset 0).
+        let mon = 18_995 * DAY;
+        let obs = |at: i64, players: u32| Observation { at, online: true, players };
+        let samples = vec![obs(mon + 21 * 3600, 380), obs(mon + 21 * 3600 + 300, 390), obs(mon + 5 * 3600, 40), Observation { at: mon + 6 * 3600, online: false, players: 0 }];
+        let h = heatmap(&samples, 0);
+        assert_eq!(h.cells[0][21], Some(385.0));
+        assert_eq!(h.cells[0][6], None, "offline time doesn't count");
+        assert!(h.busiest.unwrap().starts_with("Mon 9 pm"));
+        assert!(h.quietest.unwrap().starts_with("Mon 5 am"));
+    }
+
+    #[test]
+    fn badges_unlock() {
+        let mon = 18_995 * DAY;
+        let samples = vec![Observation { at: mon, online: false, players: 0 }, Observation { at: mon + 600, online: true, players: 3 }];
+        let back = comebacks(&samples);
+        assert_eq!(back, vec![mon + 600]);
+        let sessions = vec![Session { start: mon + 660, end: mon + 660 + 5 * 3600 }, Session { start: mon + DAY + 23 * 3600, end: mon + 2 * DAY + 3600 }];
+        let list = badges(&sessions, &back, Some(9), mon + 2 * DAY + 4000, 0);
+        let got = |id: &str| list.iter().find(|b| b.id == id).unwrap().earned;
+        assert!(got("first-in") && got("marathon") && got("night-owl") && got("clean-machine"));
+        assert!(!got("streak") && !got("regular"));
+    }
 
     #[test]
     fn records_restarts_and_comebacks() {

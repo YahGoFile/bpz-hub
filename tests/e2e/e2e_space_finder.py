@@ -100,7 +100,7 @@ try:
     wait_text("Pin your server", 15)
     check("cfx.re/join" in body_text().lower(), "Ctrl 3 opens FiveM, asking for the server link")
     # Every section opens on the real backend without crashing (Windows-only parts show a clear message here on Linux).
-    for key, title in [("2", "Games"), ("4", "PC Stats"), ("5", "Network"), ("6", "Audio")]:
+    for key, title in [("2", "Games"), ("4", "PC Stats"), ("5", "Network"), ("6", "Audio"), ("8", "Apps")]:
         ctrl(key)
         time.sleep(2.5)
         text = body_text()

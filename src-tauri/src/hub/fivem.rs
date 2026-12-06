@@ -295,3 +295,45 @@ pub fn fivem_gta_restore(state: State<'_, HubState>) -> HubResult<()> {
     let path = gta::settings_path().ok_or_else(|| HubError::msg("Couldn't find GTA's settings.xml."))?;
     gta::restore_latest(&path, &state.file("gta-backups")).map(|_| ())
 }
+
+#[tauri::command]
+pub fn fivem_heatmap(utc_offset: i64, state: State<'_, HubState>) -> watch::Heatmap {
+    let samples = state.server.lock().map(|s| s.history.samples.clone()).unwrap_or_default();
+    watch::heatmap(&samples, utc_offset)
+}
+
+#[tauri::command]
+pub async fn fivem_badges(utc_offset: i64, app: AppHandle) -> HubResult<Vec<watch::Badge>> {
+    blocking(move || {
+        let state = super::state(&app);
+        let samples = state.server.lock().map(|s| s.history.samples.clone()).unwrap_or_default();
+        let now = bpz_core::now_secs();
+        let crash_days = core_fivem::app_dir().map(|dir| {
+            let (reports, _, _) = crash::scan(&dir, 3);
+            let last = reports.iter().filter(|r| !r.title.contains("not a crash")).map(|r| r.when).max();
+            let since = last.or_else(|| sessions(&state).first().map(|s| s.start)).unwrap_or(now);
+            (now - since) / 86_400
+        });
+        Ok(watch::badges(&sessions(&state), &watch::comebacks(&samples), crash_days, now, utc_offset))
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn fivem_backups(state: State<'_, HubState>) -> Vec<mods::Backup> {
+    mods::list_backups(&state.file("mod-backups"))
+}
+
+#[tauri::command]
+pub async fn fivem_backup_now(app: AppHandle) -> HubResult<mods::Backup> {
+    blocking(move || mods::backup(&app_dir()?, &super::state(&app).file("mod-backups"), 5)).await
+}
+
+#[tauri::command]
+pub async fn fivem_backup_restore(id: String, app: AppHandle) -> HubResult<mods::Backup> {
+    blocking(move || {
+        ensure_closed()?;
+        mods::restore_backup(&app_dir()?, &super::state(&app).file("mod-backups"), &id)
+    })
+    .await
+}

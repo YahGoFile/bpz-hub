@@ -25,7 +25,7 @@ const ALERTS: Array<{ key: keyof Alerts; label: string; hint: string }> = [
 ];
 
 export function SettingsPage() {
-  const { theme, setTheme, accent, setAccent, collapsed, toggleSidebar } = useApp();
+  const { theme, setTheme, accent, setAccent, collapsed, toggleSidebar, streamMode, setStreamMode } = useApp();
   const hubSettings = useLoad(() => hub.settings());
   const [appText, setAppText] = useState("");
 
@@ -126,6 +126,17 @@ export function SettingsPage() {
       </section>
 
       <section className="flex flex-col gap-3">
+        <h2 className="label-caps">Stream mode</h2>
+        <Card className="max-w-[1000px] flex-row items-center gap-4">
+          <div className="flex-1">
+            <b className="block font-medium">Hide names and addresses on screen</b>
+            <small className="text-xs text-mute">Server addresses, your IP, Wi-Fi name, player names and your crew are hidden while you stream. Also in the title bar.</small>
+          </div>
+          <Toggle on={streamMode} onChange={setStreamMode} label="Stream mode" />
+        </Card>
+      </section>
+
+      <section className="flex flex-col gap-3">
         <h2 className="label-caps">Layout</h2>
         <Card className="max-w-[1000px] flex-row items-center gap-4">
           <div className="flex-1">
@@ -141,7 +152,7 @@ export function SettingsPage() {
         <Card className="max-w-[1000px] gap-2 text-[13px]">
           {[
             ["Ctrl K", "Search pages and actions (join server, speed test, clear FiveM cache...)"],
-            ["Ctrl 1 to 7", "Jump to a section"],
+            ["Ctrl 1 to 8", "Jump to a section"],
             ["Ctrl ,", "Settings"],
             ["Ctrl B", "Compact sidebar"],
           ].map(([keys, what]) => (
@@ -156,8 +167,8 @@ export function SettingsPage() {
       <section className="flex flex-col gap-3">
         <h2 className="label-caps">Updates</h2>
         <Card className="max-w-[1000px] gap-1 text-[13px]">
-          <b className="font-medium">BPZ Hub 0.1.0</b>
-          <p className="text-xs text-mute">Every change is built on GitHub. To update, double-click "Install BPZ Hub.bat" again; your settings stay.</p>
+          <b className="font-medium">Wain Hub 0.1.0</b>
+          <p className="text-xs text-mute">Every change is built on GitHub. To update, double-click "Install Wain Hub.bat" again; your settings stay.</p>
         </Card>
       </section>
     </div>

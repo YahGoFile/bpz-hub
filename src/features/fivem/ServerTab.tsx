@@ -8,6 +8,8 @@ import { hub, utcOffset } from "../hub/api";
 import type { FivemOverview } from "../hub/types";
 import { cleanFivemCache, joinServer } from "./fivemActions";
 import { RaceReady } from "./RaceReady";
+import { Badges, Heatmap } from "./InsightsRow";
+import { useApp } from "../../app/appStore";
 
 const DAYS = ["M", "T", "W", "T", "F", "S", "S"];
 const clock = (mins: number) => {
@@ -53,6 +55,9 @@ export function ServerTab() {
   const [crewName, setCrewName] = useState("");
   const [who, setWho] = useState("");
   const [now, setNow] = useState(() => Math.floor(Date.now() / 1000));
+  const stream = useApp((x) => x.streamMode);
+  /** Stream mode: names become "Player 12", crew becomes "Crew 1". */
+  const hide = (name: string, i: number, what = "Player") => (stream ? `${what} ${i + 1}` : name);
 
   usePoll(async () => {
     setNow(Math.floor(Date.now() / 1000));
@@ -114,7 +119,7 @@ export function ServerTab() {
       <Card className="max-w-[720px]">
         <div>
           <h2 className="text-lg font-semibold">{editing ? "Change your server" : "Pin your server"}</h2>
-          <p className="text-[13px] text-mute">Paste Metro Networks' join link. BPZ Hub then shows players, ping and restarts, and can join you in one click.</p>
+          <p className="text-[13px] text-mute">Paste Metro Networks' join link. Wain Hub then shows players, ping and restarts, and can join you in one click.</p>
         </div>
         <AddServer current={data.serverCode} onDone={() => { setEditing(false); void overview.reload(); }} />
         {editing && (
@@ -188,6 +193,7 @@ export function ServerTab() {
               </label>
             </div>
           )}
+          {stream && <span className={`text-xs ${s?.online ? "text-hi-mute" : "text-faint"}`}>Stream mode: names and addresses hidden.</span>}
           <button type="button" onClick={() => setEditing(true)} className={`self-start text-xs underline-offset-2 hover:underline ${s?.online ? "text-hi-mute" : "text-faint"}`}>
             Change server
           </button>
@@ -204,7 +210,7 @@ export function ServerTab() {
             <>
               <span className="label-caps">Next restart in</span>
               <BigNumber value={countdown(untilRestart)} size="m" />
-              <p className="text-xs text-mute">Usually at {data.restartSchedule.map(clock).join(" and ")}. Learned from what BPZ Hub has seen.</p>
+              <p className="text-xs text-mute">Usually at {data.restartSchedule.map(clock).join(" and ")}. Learned from what Wain Hub has seen.</p>
             </>
           ) : (
             <p className="text-[13px] text-mute">Learning when the server restarts. After it's seen the same restart time on two days, the countdown shows here.</p>
@@ -228,12 +234,12 @@ export function ServerTab() {
             <Chip tone={data.crewOnline.length ? "good" : "neutral"}>{data.crewOnline.length} on</Chip>
           </div>
           <ul className="flex flex-col gap-1">
-            {data.crew.map((c) => {
+            {data.crew.map((c, ci) => {
               const on = data.crewOnline.some((x) => x.toLowerCase() === c.toLowerCase());
               return (
                 <li key={c} className="flex items-center gap-2 text-[13px]">
                   <i className={`size-2 rounded-full ${on ? "bg-good" : "bg-hover"}`} />
-                  <span className="flex-1">{c}</span>
+                  <span className="flex-1">{hide(c, ci, "Crew")}</span>
                   <span className="text-xs text-mute">{on ? "On Metro" : "Offline"}</span>
                   <button type="button" aria-label={`Remove ${c}`} onClick={() => void saveSettings((x) => (x.crew = x.crew.filter((n) => n !== c)))} className="text-faint hover:text-bad">
                     <X size={14} />
@@ -295,6 +301,11 @@ export function ServerTab() {
         </Card>
       </div>
 
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <Heatmap />
+        <Badges />
+      </div>
+
       {/* Who's on */}
       {s?.online && s.playerList && (
         <Card className="gap-3">
@@ -303,9 +314,9 @@ export function ServerTab() {
             <input value={who} onChange={(e) => setWho(e.target.value)} placeholder="Find a player" aria-label="Find a player" className="h-8 w-[220px] rounded-md border border-line bg-card px-3 text-[13px]" />
           </div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-4 gap-y-1">
-            {players.map((p) => (
+            {players.map((p, pi) => (
               <div key={p.id} className="flex items-center gap-2 truncate text-[13px]">
-                <span className="flex-1 truncate">{p.name}</span>
+                <span className="flex-1 truncate">{hide(p.name, pi)}</span>
                 <span className="font-mono text-[11px] text-faint">{p.ping} ms</span>
               </div>
             ))}

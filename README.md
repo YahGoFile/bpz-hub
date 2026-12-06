@@ -1,22 +1,24 @@
-# BPZ Hub
+# Wain Hub
 
 Ray's Windows 11 gaming hub (Tauri 2 + Rust + React).
 
 ## Install (quickest)
-Double-click **`Install BPZ Hub.bat`**. It downloads the installer GitHub builds from the latest code and runs it: no Node, Rust or C++ tools, under a minute. Run it again any time to update; settings stay.
+Double-click **`Install Wain Hub.bat`**. It downloads the installer GitHub builds from the latest code and runs it: no Node, Rust or C++ tools, under a minute. Run it again any time to update; settings stay.
 
 Every push to `main` is built and tested on a real Windows machine by GitHub (`.github/workflows/windows.yml`) and published as the [latest release](https://github.com/YahGoFile/bpz-hub/releases/tag/latest).
 
 ## The app
-- Frameless window with its own title bar, sidebar (Ctrl 1 to 7, Ctrl , for Settings, Ctrl B compact), **Ctrl K** to search pages and run actions (join server, clear FiveM cache, speed test...).
+- Frameless window with its own title bar, sidebar (Ctrl 1 to 8, Ctrl , for Settings, Ctrl B compact), **Ctrl K** to search pages and run actions (join server, clear FiveM cache, speed test...).
 - Live status bar: CPU, RAM, GPU and temperature, server ping, C: free.
 - **Home**: live cards you can drag into your order (server, PC now, ping, drives, your week, quick actions) and **Get race-ready**.
-- **Games**: Steam and Epic library with cover art, playtime, last played, size; add any .exe; **Pick for me**; **game profiles** (power plan, close chosen apps, Smart Mix) applied when the game starts and undone when it closes.
-- **FiveM**: pinned server card (players, ping, build, pure mode warning, JOIN), **restart watch** that learns restart times and can auto-join, **crew radar** with toasts, **your Metro week**, **mod sets** (turned-off mods move to `FiveM.app\bpz-disabled`), **crash doctor**, **One-click fix**, **smart cache clean** (Undo 24 h), **GTA graphics presets** with backup.
+- **Games**: **weekly wrap** picture to share in Discord; Steam and Epic library with cover art, playtime, last played, size; add any .exe; **Pick for me**; **game profiles** (power plan, close chosen apps, Smart Mix) applied when the game starts and undone when it closes.
+- **FiveM**: pinned server card (players, ping, build, pure mode warning, JOIN), **restart watch** that learns restart times and can auto-join, **crew radar** with toasts, **your Metro week**, **mod sets** (turned-off mods move to `FiveM.app\wain-disabled`), **crash doctor**, **One-click fix**, **smart cache clean** (Undo 24 h), **GTA graphics presets** with backup, **best time to play** heatmap, **badges**, **mod backups**.
 - **PC Stats**: CPU (per core), GPU (NVIDIA live via nvidia-smi), RAM, temperatures with graphs, top programs (Windows parts locked), graphics driver age, storage, **bottleneck detector**.
-- **Network**: Cloudflare speed test with history, connection details (all DNS servers), Wi-Fi tip, **ping monitor** with spike toasts, **lag finder** (route breakdown home / provider / distance).
+- **Network**: **DNS benchmark and switcher** (Cloudflare, Google, Quad9, back to automatic), Cloudflare speed test with history, connection details (all DNS servers), Wi-Fi tip, **ping monitor** with spike toasts, **lag finder** (route breakdown home / provider / distance).
 - **Audio**: every output and mic, per-app volume with live meters, **Smart Mix** (priority groups duck lower ones), **mic cleanup** with Equalizer APO.
-- **Optimize**: Space Finder (below), **startup apps** with impact ratings (Task Manager's own switch), **power plans** (+ Ultimate Performance), **Undo history**.
+- **Optimize**: Space Finder (below), **startup apps** with impact ratings (Task Manager's own switch), **power plans** (+ Ultimate Performance), **tweaks** (Game Mode, background recording off, mouse acceleration off, GPU scheduling, network throttling, and more, each with exact Undo), **weekly auto clean** (idle only), **Undo history**.
+- **Apps**: universal installer on winget. Search every app in Microsoft's catalogue, a checked list of gaming apps, one-click **bundles** (FiveM ready, New gaming PC, Streamer kit, PC tuner), install queue with progress, installed apps, **Update all**, uninstall, install from a file.
+- **Stream mode** (title bar): hides addresses, Wi-Fi name, player names and crew on screen.
 - **Settings**: 7 themes (Ice, Redline, Vibrant, Toxic, Ember, Violet, Mono) + custom accent colour, alerts, what Get race-ready closes.
 - One copy only: opening it again brings the window forward. Nothing is sent anywhere except speed tests, the FiveM server list and pings.
 

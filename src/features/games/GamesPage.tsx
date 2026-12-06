@@ -8,6 +8,7 @@ import { formatBytes, timeAgo } from "../../lib/format";
 import { isTauri } from "../../lib/tauri";
 import { hub } from "../hub/api";
 import type { Game, GameProfile, PowerPlan } from "../hub/types";
+import { WeeklyWrapCard } from "./WeeklyWrap";
 
 /** Gradient + initials when there's no cover art (decided 2026-11-28). */
 function Cover({ game }: { game: Game }) {
@@ -60,7 +61,7 @@ function ProfileEditor({ game, onClose }: { game: Game; onClose: () => void }) {
     <Dialog
       open
       title={`${game.name} profile`}
-      description="When the game starts, BPZ Hub sets your PC up like this. When it closes, everything goes back."
+      description="When the game starts, Wain Hub sets your PC up like this. When it closes, everything goes back."
       icon={<Settings2 size={18} />}
       onClose={onClose}
       footer={
@@ -226,6 +227,8 @@ export function GamesPage() {
         </Card>
       )}
 
+      <WeeklyWrapCard />
+
       <div className="flex flex-wrap items-center gap-3">
         <label className="flex h-9 w-[320px] items-center gap-2 rounded-md border border-line bg-card px-3 text-faint">
           <Search size={15} />
@@ -249,7 +252,7 @@ export function GamesPage() {
       )}
       {games.state === "error" && !games.data && <LoadError error={games.error} onRetry={() => void games.reload()} title="Couldn't read your games" />}
       {games.data && games.data.length === 0 && (
-        <StateMessage kind="empty" icon={<Gamepad2 size={24} />} title="No games found" body="BPZ Hub looks in Steam and the Epic Games Launcher. Add any other game with its .exe." actions={<Button look="primary" icon={<Plus size={16} />} onClick={() => void addGame()}>Add a game</Button>} />
+        <StateMessage kind="empty" icon={<Gamepad2 size={24} />} title="No games found" body="Wain Hub looks in Steam and the Epic Games Launcher. Add any other game with its .exe." actions={<Button look="primary" icon={<Plus size={16} />} onClick={() => void addGame()}>Add a game</Button>} />
       )}
       {games.data && games.data.length > 0 && list.length === 0 && <p className="text-[13px] text-mute">Nothing matches “{query}”.</p>}
 

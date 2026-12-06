@@ -1,4 +1,4 @@
-// Sample backend for the browser preview (npm run dev). Inside BPZ Hub on
+// Sample backend for the browser preview (npm run dev). Inside Wain Hub on
 // Windows the real one is used. Numbers move a little so it feels live.
 import type { HubApi } from "./api";
 import type * as T from "./types";
@@ -32,6 +32,7 @@ export function createHubMock(): HubApi {
     customGames: [],
     raceReadyClose: ["chrome.exe", "msedge.exe", "EpicGamesLauncher.exe"],
     alerts: { serverOnline: true, crew: true, pingSpike: true, temps: true },
+    autoClean: { enabled: true, everyDays: 7, lastRun: now() - DAY * 3 },
   };
   let session: T.ActiveSession | null = null;
   const games: T.Game[] = [
@@ -135,7 +136,172 @@ export function createHubMock(): HubApi {
     { pid: 2280, name: "steamwebhelper.exe", exe: null, cpu: jiggle(0.3, 0.2), memory: 0.44 * GB, protected: false },
   ];
 
+  const catalogApps: T.CatalogApp[] = [
+    { id: "Valve.Steam", name: "Steam", category: "Game launchers", blurb: "The big one." },
+    { id: "EpicGames.EpicGamesLauncher", name: "Epic Games", category: "Game launchers", blurb: "Fortnite, Rocket League and free weekly games." },
+    { id: "RockstarGames.Launcher", name: "Rockstar Games Launcher", category: "Game launchers", blurb: "Needed for GTA V and FiveM." },
+    { id: "Cfx.re.FiveM", name: "FiveM", category: "Game launchers", blurb: "GTA V roleplay servers like Metro Networks." },
+    { id: "Blizzard.BattleNet", name: "Battle.net", category: "Game launchers", blurb: "Blizzard and Call of Duty." },
+    { id: "Discord.Discord", name: "Discord", category: "Chat", blurb: "Voice and text with your crew." },
+    { id: "TeamSpeakSystems.TeamSpeakClient", name: "TeamSpeak", category: "Chat", blurb: "Low-latency voice, used by some RP servers." },
+    { id: "OBSProject.OBSStudio", name: "OBS Studio", category: "Stream and record", blurb: "Streaming and recording, free." },
+    { id: "MedalB.V.Medal", name: "Medal", category: "Stream and record", blurb: "Clip your best moments." },
+    { id: "Spotify.Spotify", name: "Spotify", category: "Music and video", blurb: "Music." },
+    { id: "VideoLAN.VLC", name: "VLC", category: "Music and video", blurb: "Plays any video file." },
+    { id: "Google.Chrome", name: "Chrome", category: "Browsers", blurb: "Google's browser." },
+    { id: "Opera.OperaGX", name: "Opera GX", category: "Browsers", blurb: "The gaming browser, with RAM and CPU limits." },
+    { id: "Guru3D.Afterburner", name: "MSI Afterburner", category: "PC tools", blurb: "GPU overclocking, fan curves and the FPS overlay." },
+    { id: "REALiX.HWiNFO", name: "HWiNFO", category: "PC tools", blurb: "Every sensor in your PC." },
+    { id: "7zip.7zip", name: "7-Zip", category: "PC tools", blurb: "Opens .zip, .rar and .7z." },
+    { id: "Microsoft.VCRedist.2015+.x64", name: "Visual C++ Redistributable", category: "Game essentials", blurb: "Many games won't start without it." },
+    { id: "Microsoft.DirectX", name: "DirectX End-User Runtime", category: "Game essentials", blurb: "Older DirectX files GTA V and others need." },
+  ];
+  let installedApps: T.Package[] = [
+    { name: "Steam", id: "Valve.Steam", version: "2.10.91.91", available: null, source: "winget" },
+    { name: "Discord", id: "Discord.Discord", version: "1.0.9170", available: "1.0.9180", source: "winget" },
+    { name: "Google Chrome", id: "Google.Chrome", version: "131.0.6778.86", available: "131.0.6778.109", source: "winget" },
+    { name: "Spotify", id: "Spotify.Spotify", version: "1.2.52.442", available: null, source: "winget" },
+    { name: "7-Zip 24.08 (x64)", id: "7zip.7zip", version: "24.08", available: null, source: "winget" },
+    { name: "Microsoft Visual C++ 2015-2022 Redistributable (x64)", id: "Microsoft.VCRedist.2015+.x64", version: "14.40.33810.0", available: "14.42.34433.0", source: "winget" },
+    { name: "MSI Afterburner 4.6.5", id: "Guru3D.Afterburner", version: "4.6.5", available: null, source: "winget" },
+  ];
+  let tweaks: T.TweakState[] = [
+    { id: "game-mode", name: "Game Mode on", blurb: "Windows gives the game priority and holds back updates while you play.", category: "Gaming", admin: false, restart: false, impact: "Small but free", on: true, canUndo: false },
+    { id: "game-dvr-off", name: "Background recording off", blurb: "Stops Xbox Game Bar quietly recording gameplay in the background. Use Medal or NVIDIA for clips instead.", category: "Gaming", admin: false, restart: false, impact: "Can add FPS", on: false, canUndo: false },
+    { id: "mouse-accel-off", name: "Mouse acceleration off", blurb: "Turns off \"Enhance pointer precision\" so the same hand movement always turns the same amount. Better aim.", category: "Gaming", admin: false, restart: false, impact: "Big for aim", on: false, canUndo: false },
+    { id: "gpu-scheduling", name: "Hardware GPU scheduling", blurb: "Lets the graphics card manage its own memory. Needed for DLSS Frame Generation.", category: "Gaming", admin: true, restart: true, impact: "Needed for Frame Gen", on: true, canUndo: false },
+    { id: "network-throttling-off", name: "Network throttling off", blurb: "Stops Windows limiting network traffic while media plays. May help ping stability.", category: "Network", admin: true, restart: true, impact: "May help", on: false, canUndo: false },
+    { id: "transparency-off", name: "Transparency effects off", blurb: "Plain taskbar and menus. A little less GPU work on older cards.", category: "Windows", admin: false, restart: false, impact: "Small", on: false, canUndo: false },
+    { id: "startup-delay-off", name: "Faster startup apps", blurb: "Removes Windows' 10 second delay before startup apps open.", category: "Windows", admin: false, restart: false, impact: "Quicker boot", on: false, canUndo: false },
+    { id: "web-search-off", name: "No web results in Start", blurb: "Start menu search only shows your apps and files, not Bing.", category: "Windows", admin: false, restart: true, impact: "Faster search", on: false, canUndo: false },
+    { id: "file-extensions", name: "Show file extensions", blurb: "Shows .exe, .zip and so on, so a fake \"photo.jpg.exe\" is easy to spot.", category: "Windows", admin: false, restart: false, impact: "Safer", on: true, canUndo: false },
+  ];
+  let dnsCurrent = { servers: ["192.168.1.1"], manual: false };
+  let backups: T.ModBackup[] = [{ id: `mods-${now() - DAY * 4}`, created: now() - DAY * 4, size: 3.6 * GB, items: 6 }];
+
   return {
+    async catalog() {
+      await wait(300);
+      return {
+        winget: "v1.9.25200",
+        apps: catalogApps,
+        bundles: [
+          { id: "fivem-ready", name: "FiveM ready", blurb: "Everything to get on Metro: Rockstar launcher, FiveM, Discord and the runtimes GTA needs.", apps: ["Microsoft.VCRedist.2015+.x64", "Microsoft.DirectX", "RockstarGames.Launcher", "Cfx.re.FiveM", "Discord.Discord"] },
+          { id: "new-pc", name: "New gaming PC", blurb: "Steam, Epic, Discord, a browser, 7-Zip, VLC and the game runtimes.", apps: ["Microsoft.VCRedist.2015+.x64", "Microsoft.DirectX", "Valve.Steam", "EpicGames.EpicGamesLauncher", "Discord.Discord", "Google.Chrome", "7zip.7zip", "VideoLAN.VLC"] },
+          { id: "streamer", name: "Streamer kit", blurb: "OBS, Medal for clips, Spotify.", apps: ["OBSProject.OBSStudio", "MedalB.V.Medal", "Spotify.Spotify"] },
+          { id: "tuner", name: "PC tuner", blurb: "MSI Afterburner and HWiNFO.", apps: ["Guru3D.Afterburner", "REALiX.HWiNFO"] },
+        ],
+      };
+    },
+    async searchApps(query) {
+      await wait(900);
+      const q = query.toLowerCase();
+      const extra: T.Package[] = [
+        { name: "Minecraft Launcher", id: "Mojang.MinecraftLauncher", version: "2.1.3", available: null, source: "winget" },
+        { name: "Roblox Player", id: "Roblox.Roblox", version: "0.654", available: null, source: "winget" },
+        { name: "WinRAR", id: "RARLab.WinRAR", version: "7.01", available: null, source: "winget" },
+        { name: "Audacity", id: "Audacity.Audacity", version: "3.7.0", available: null, source: "winget" },
+        { name: "GIMP", id: "GIMP.GIMP", version: "2.10.38", available: null, source: "winget" },
+      ];
+      return [...catalogApps.map((a) => ({ name: a.name, id: a.id, version: "latest", available: null, source: "winget" })), ...extra].filter((p) => p.name.toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
+    },
+    async installedApps() {
+      await wait(700);
+      return structuredClone(installedApps);
+    },
+    async appUpdates() {
+      await wait(900);
+      return installedApps.filter((a) => a.available);
+    },
+    async runApp(action, id, onProgress) {
+      onProgress({ percent: -1, line: `Found ${id}` });
+      for (let p = 0; p <= 100; p += 10) {
+        await wait(120);
+        onProgress({ percent: p, line: "" });
+      }
+      onProgress({ percent: -1, line: "Starting package install..." });
+      await wait(500);
+      if (action === "uninstall") installedApps = installedApps.filter((a) => a.id !== id);
+      else if (action === "upgrade") installedApps = installedApps.map((a) => (a.id === id ? { ...a, version: a.available ?? a.version, available: null } : a));
+      else if (!installedApps.some((a) => a.id === id)) installedApps = [...installedApps, { name: catalogApps.find((c) => c.id === id)?.name ?? id, id, version: "1.0", available: null, source: "winget" }];
+      return "Done";
+    },
+    async installFile() {},
+    async tweaks() {
+      await wait(400);
+      return structuredClone(tweaks);
+    },
+    async setTweak(id, on) {
+      await wait(400);
+      tweaks = tweaks.map((t) => (t.id === id ? { ...t, on, canUndo: on } : t));
+    },
+    async dns() {
+      await wait(400);
+      return {
+        adapter: "Ethernet",
+        current: dnsCurrent.servers,
+        manual: dnsCurrent.manual,
+        presets: [
+          { id: "cloudflare", name: "Cloudflare", servers: ["1.1.1.1", "1.0.0.1"], blurb: "Usually the fastest. Doesn't sell your data." },
+          { id: "google", name: "Google", servers: ["8.8.8.8", "8.8.4.4"], blurb: "Fast and reliable everywhere." },
+          { id: "quad9", name: "Quad9", servers: ["9.9.9.9", "149.112.112.112"], blurb: "Blocks known malware sites." },
+        ],
+      };
+    },
+    async dnsBench(servers) {
+      await wait(1800);
+      const base: Record<string, number> = { "1.1.1.1": 9, "8.8.8.8": 14, "9.9.9.9": 21, "192.168.1.1": 31 };
+      return servers.map((s) => ({ server: s, avgMs: jiggle(base[s] ?? 25, 4), failed: 0 }));
+    },
+    async setDns(_adapter, servers) {
+      await wait(900);
+      dnsCurrent = servers === "auto" ? { servers: ["192.168.1.1"], manual: false } : { servers: servers.split(","), manual: true };
+    },
+    async heatmap() {
+      await wait(200);
+      const cells = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => {
+        const evening = h >= 18 && h <= 23 ? 200 : 0;
+        const night = h < 7 ? -120 : 0;
+        const weekend = d >= 4 ? 60 : 0;
+        return Math.max(15, Math.round(170 + evening + night + weekend + Math.sin(d * 7 + h) * 25));
+      }));
+      return { cells, quietest: "Tue 4 am (about 40 players)", busiest: "Sat 9 pm (about 398 players)" };
+    },
+    async badges() {
+      await wait(300);
+      return [
+        { id: "first-in", name: "First in", how: "Join within 2 minutes of a server restart", earned: true, progress: null },
+        { id: "night-owl", name: "Night owl", how: "Play past midnight for 30+ minutes", earned: true, progress: null },
+        { id: "marathon", name: "Marathon", how: "One session of 4 hours or more", earned: true, progress: "Longest 4 h 1 min" },
+        { id: "streak", name: "On a roll", how: "Play 7 days in a row", earned: false, progress: "3 of 7 days" },
+        { id: "regular", name: "Regular", how: "20 sessions", earned: false, progress: "14 of 20" },
+        { id: "century", name: "Century", how: "100 hours on FiveM", earned: false, progress: "61 of 100 h" },
+        { id: "clean-machine", name: "Clean machine", how: "7 days without a FiveM crash", earned: false, progress: "1 of 7 days" },
+      ];
+    },
+    async modBackups() {
+      return structuredClone(backups);
+    },
+    async backupMods() {
+      await wait(1200);
+      const b = { id: `mods-${now()}`, created: now(), size: 3.6 * GB, items: 6 };
+      backups = [b, ...backups];
+      return b;
+    },
+    async restoreMods() {
+      await wait(1200);
+      const b = { id: `mods-${now()}`, created: now(), size: 3.6 * GB, items: 6 };
+      backups = [b, ...backups];
+      return b;
+    },
+    async wrap() {
+      await wait(250);
+      const d = new Date();
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+      return { weekStart: Math.floor(d.getTime() / 1000), hours: 21.4, sessions: 11, gamesPlayed: 3, topGame: ["FiveM", 16.2], longest: ["FiveM", 241], fivemHours: 16.2, perDay: [2.1, 3.4, 0, 1.2, 6.1, 6.4, 2.2] };
+    },
+    async savePng() {},
     async settings() {
       await wait(80);
       return structuredClone(settings);
@@ -368,7 +534,7 @@ export function createHubMock(): HubApi {
     },
     async endProcess(pid, name) {
       await wait(200);
-      if (["dwm.exe", "svchost.exe", "bpz-hub.exe"].includes(name.toLowerCase())) throw new Error(`${name} is part of Windows, so BPZ Hub won't close it.`);
+      if (["dwm.exe", "svchost.exe", "bpz-hub.exe"].includes(name.toLowerCase())) throw new Error(`${name} is part of Windows, so Wain Hub won't close it.`);
       void pid;
     },
     async connection() {
@@ -460,7 +626,7 @@ export function createHubMock(): HubApi {
         vbCable: false,
         micName: "Microphone (Arctis Nova 7)",
         configurator: "C:\\Program Files\\EqualizerAPO\\Configurator.exe",
-        nextStep: micApplied ? "Done. Test it in Discord's voice settings. If it sounds off, make sure your mic is ticked in the APO Configurator." : "Apply the BPZ mic preset. Windows will ask for permission once.",
+        nextStep: micApplied ? "Done. Test it in Discord's voice settings. If it sounds off, make sure your mic is ticked in the APO Configurator." : "Apply the Wain mic preset. Windows will ask for permission once.",
       };
     },
     async micApply(_name, remove) {

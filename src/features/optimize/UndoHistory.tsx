@@ -110,7 +110,7 @@ export function UndoHistory({ onOpenRecycleBin }: { onOpenRecycleBin: () => void
         kind="empty"
         icon={<History size={24} />}
         title="Nothing changed yet"
-        body="Every clean-up, removal and Recycle Bin action BPZ Hub makes shows up here. Clean-ups can be undone for 24 hours."
+        body="Every clean-up, removal and Recycle Bin action Wain Hub makes shows up here. Clean-ups can be undone for 24 hours."
       />
     );
   }
@@ -122,7 +122,7 @@ export function UndoHistory({ onOpenRecycleBin }: { onOpenRecycleBin: () => void
     <div className="flex flex-col gap-4 animate-in">
       <div className="flex items-center gap-3">
         <p className="flex-1 text-[13px] text-mute">
-          {undoable > 0 ? `${undoable} clean-up${undoable === 1 ? "" : "s"} can still be undone.` : "Everything BPZ Hub changed on this PC."} Clean-ups are kept 24 hours, removed files sit in the Recycle Bin.
+          {undoable > 0 ? `${undoable} clean-up${undoable === 1 ? "" : "s"} can still be undone.` : "Everything Wain Hub changed on this PC."} Clean-ups are kept 24 hours, removed files sit in the Recycle Bin.
         </p>
         <Button look="ghost" size="s" icon={<RefreshCw size={14} />} onClick={() => void load()}>
           Refresh

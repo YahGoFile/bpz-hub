@@ -22,7 +22,7 @@ pub enum SafetyLevel {
     Safe,
     /// Shown, but the user ticks it themselves.
     Review,
-    /// Shown for information only; BPZ Hub never cleans it.
+    /// Shown for information only; Wain Hub never cleans it.
     Info,
 }
 
@@ -453,7 +453,7 @@ pub struct CleanReport {
     pub in_use_apps: Vec<String>,
     /// Things the safety check refused (should never happen with built-in rules).
     pub refused: Vec<String>,
-    /// Rules skipped because they need admin and BPZ Hub isn't elevated.
+    /// Rules skipped because they need admin and Wain Hub isn't elevated.
     pub needs_admin: Vec<String>,
     pub errors: Vec<String>,
 }
@@ -514,7 +514,7 @@ pub fn clean(request: &CleanRequest) -> Result<CleanReport, StorageError> {
                             rule_had_in_use = true;
                         }
                         Err(StashError::OtherDrive) => report.errors.push(format!(
-                            "{} is on a drive BPZ Hub can't make a restore bin on.",
+                            "{} is on a drive Wain Hub can't make a restore bin on.",
                             candidate.path.display()
                         )),
                         Err(StashError::Other(error)) => report

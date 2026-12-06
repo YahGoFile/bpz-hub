@@ -17,7 +17,7 @@ if not defined MISSING (
 )
 
 echo.
-echo  BPZ Hub needs these to build, and they aren't installed yet:
+echo  Wain Hub needs these to build, and they aren't installed yet:
 echo    %MISSING%
 echo.
 where winget >nul 2>nul

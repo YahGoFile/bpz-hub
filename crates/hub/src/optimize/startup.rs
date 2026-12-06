@@ -49,7 +49,8 @@ const KEEP: &[(&str, &str)] = &[
     ("amd", "Keep: AMD driver helper"),
     ("radeon", "Keep: AMD driver helper"),
     ("igfx", "Keep: Intel graphics helper"),
-    ("bpz", "Keep: BPZ Hub"),
+    ("wain hub", "Keep: Wain Hub"),
+    ("bpz", "Keep: Wain Hub"),
     ("vb-audio", "Keep: VB-CABLE (mic setup)"),
 ];
 
@@ -151,7 +152,7 @@ pub fn set_enabled(id: &str, enabled: bool) -> Result<()> {
     let data = if enabled { "020000000000000000000000" } else { "030000000000000000000000" };
     reg::set_binary(&format!("{scope}\\{APPROVED}\\{kind}"), name, data).map_err(|e| {
         if scope == "HKLM" {
-            crate::HubError::msg(format!("{name} starts for all users, so Windows needs admin to change it. Run BPZ Hub as admin once, or change it in Task Manager. ({e})"))
+            crate::HubError::msg(format!("{name} starts for all users, so Windows needs admin to change it. Run Wain Hub as admin once, or change it in Task Manager. ({e})"))
         } else {
             e
         }

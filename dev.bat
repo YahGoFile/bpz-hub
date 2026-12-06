@@ -1,7 +1,7 @@
 @echo off
-REM Runs BPZ Hub in development mode (live reload). Double-click to run.
+REM Runs Wain Hub in development mode (live reload). Double-click to run.
 cd /d "%~dp0"
-title BPZ Hub dev
+title Wain Hub dev
 
 call scripts\ensure-tools.bat
 if errorlevel 1 goto :error
@@ -14,7 +14,7 @@ if not exist node_modules (
 )
 
 echo.
-echo === Starting BPZ Hub (the first start takes 5-15 minutes to compile) ===
+echo === Starting Wain Hub (the first start takes 5-15 minutes to compile) ===
 call npm run tauri dev
 if errorlevel 1 goto :error
 exit /b 0

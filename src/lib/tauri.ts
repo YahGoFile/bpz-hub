@@ -1,6 +1,6 @@
 import { invoke, Channel } from "@tauri-apps/api/core";
 
-/** True inside the BPZ Hub app; false in a normal browser (preview mode). */
+/** True inside the Wain Hub app; false in a normal browser (preview mode). */
 export function isTauri(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }

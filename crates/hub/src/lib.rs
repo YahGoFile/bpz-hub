@@ -1,9 +1,10 @@
-//! BPZ Hub engine for everything beyond Space Finder.
+//! Wain Hub engine for everything beyond Space Finder.
 //!
 //! Most Windows facts come from Windows' own tools (`powercfg`, `reg`, `netsh`,
 //! `ipconfig`, `tracert`, `nvidia-smi`, `tasklist`) whose output is parsed here.
 //! The parsers are plain functions with tests, so they're checked on any OS.
 
+pub mod apps;
 pub mod audio;
 pub mod cmd;
 pub mod error;

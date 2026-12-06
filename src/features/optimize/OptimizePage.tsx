@@ -4,6 +4,7 @@ import { SpaceFinderPage } from "../space-finder/SpaceFinderPage";
 import { useSpaceFinder } from "../space-finder/store";
 import { PowerPlans } from "./PowerPlans";
 import { StartupApps } from "./StartupApps";
+import { Tweaks } from "./Tweaks";
 import { UndoHistory } from "./UndoHistory";
 
 export function OptimizePage() {
@@ -16,6 +17,7 @@ export function OptimizePage() {
             { id: "space", label: "Space Finder" },
             { id: "startup", label: "Startup apps" },
             { id: "power", label: "Power plan" },
+            { id: "tweaks", label: "Tweaks" },
             { id: "history", label: "Undo history" },
           ]}
           value={optimizeTab}
@@ -28,6 +30,8 @@ export function OptimizePage() {
         <StartupApps />
       ) : optimizeTab === "power" ? (
         <PowerPlans />
+      ) : optimizeTab === "tweaks" ? (
+        <Tweaks />
       ) : (
         <div className="flex flex-col gap-4">
           <div>
@@ -35,7 +39,7 @@ export function OptimizePage() {
               Undo history
             </h1>
             <p className="text-[13px] text-mute">
-              Everything BPZ Hub changed, with a way back.
+              Everything Wain Hub changed, with a way back.
             </p>
           </div>
           <UndoHistory

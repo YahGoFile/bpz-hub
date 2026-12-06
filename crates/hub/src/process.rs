@@ -6,12 +6,12 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
 
-/// Windows parts that must never be closed from BPZ Hub.
+/// Windows parts that must never be closed from Wain Hub.
 pub const PROTECTED: &[&str] = &[
     "system", "registry", "idle", "system idle process", "smss.exe", "csrss.exe", "wininit.exe", "services.exe",
     "lsass.exe", "lsaiso.exe", "svchost.exe", "winlogon.exe", "dwm.exe", "explorer.exe", "fontdrvhost.exe",
     "sihost.exe", "audiodg.exe", "msmpeng.exe", "securityhealthservice.exe", "memory compression", "ctfmon.exe",
-    "taskhostw.exe", "runtimebroker.exe", "spoolsv.exe", "wudfhost.exe", "conhost.exe", "bpz-hub.exe",
+    "taskhostw.exe", "runtimebroker.exe", "spoolsv.exe", "wudfhost.exe", "conhost.exe", "bpz-hub.exe", "wain hub.exe", "wain-hub.exe",
 ];
 
 pub fn is_protected(name: &str) -> bool {
@@ -75,7 +75,7 @@ fn lower(path: &Path) -> String {
 /// Asks a program to close (like clicking its X). `force` ends it outright.
 pub fn close(name_or_pid: &str, force: bool) -> Result<()> {
     if is_protected(name_or_pid) {
-        return Err(HubError::msg(format!("{name_or_pid} is part of Windows, so BPZ Hub won't close it.")));
+        return Err(HubError::msg(format!("{name_or_pid} is part of Windows, so Wain Hub won't close it.")));
     }
     let by_pid = name_or_pid.chars().all(|c| c.is_ascii_digit());
     let mut args = vec![if by_pid { "/PID" } else { "/IM" }, name_or_pid, "/T"];

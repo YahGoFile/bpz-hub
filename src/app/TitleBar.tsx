@@ -1,10 +1,12 @@
-import { Minus, Search, Square, X } from "lucide-react";
+import { Eye, EyeOff, Minus, Search, Square, X } from "lucide-react";
 import { useApp } from "./appStore";
 import { windowControls } from "./system";
 
 /** Custom title bar: the empty space drags the window. */
 export function TitleBar() {
   const setPalette = useApp((s) => s.setPalette);
+  const streamMode = useApp((s) => s.streamMode);
+  const setStreamMode = useApp((s) => s.setStreamMode);
   return (
     <header data-tauri-drag-region className="flex h-12 items-center gap-2 border-b border-line pl-8">
       <button
@@ -17,6 +19,16 @@ export function TitleBar() {
         <kbd className="rounded-[5px] border border-line2 bg-raised px-1.5 font-mono text-[11px] text-mute">Ctrl K</kbd>
       </button>
       <div data-tauri-drag-region className="flex-1 self-stretch" />
+      <button
+        type="button"
+        onClick={() => setStreamMode(!streamMode)}
+        aria-pressed={streamMode}
+        title={streamMode ? "Stream mode on: names and addresses hidden" : "Stream mode: hide names and addresses on screen"}
+        className={`mr-2 flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold ${streamMode ? "bg-bad text-white" : "text-mute hover:bg-hover hover:text-ink"}`}
+      >
+        {streamMode ? <EyeOff size={15} /> : <Eye size={15} />}
+        {streamMode ? "LIVE" : "Stream"}
+      </button>
       <div className="flex self-stretch">
         <button type="button" aria-label="Minimise" onClick={windowControls.minimize} className="grid w-[46px] place-items-center text-mute hover:bg-hover hover:text-ink">
           <Minus size={16} />

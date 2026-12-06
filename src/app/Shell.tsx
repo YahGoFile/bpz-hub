@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { isTauri } from "../lib/tauri";
 import { toast } from "../components/toasts";
+import { AppsPage } from "../features/apps/AppsPage";
 import { AudioPage } from "../features/audio/AudioPage";
 import { FivemPage } from "../features/fivem/FivemPage";
 import { GamesPage } from "../features/games/GamesPage";
@@ -20,7 +21,7 @@ import { Sidebar } from "./Sidebar";
 import { StatusBar } from "./StatusBar";
 import { TitleBar } from "./TitleBar";
 
-/** Ctrl K, Ctrl 1-7, Ctrl , and Ctrl B. Exported for tests. */
+/** Ctrl K, Ctrl 1-8, Ctrl , and Ctrl B. Exported for tests. */
 export function handleShortcut(e: Pick<KeyboardEvent, "ctrlKey" | "metaKey" | "key" | "altKey">): boolean {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) {
     return false;
@@ -62,6 +63,8 @@ function Page() {
       return <NetworkPage />;
     case "audio":
       return <AudioPage />;
+    case "apps":
+      return <AppsPage />;
   }
 }
 
