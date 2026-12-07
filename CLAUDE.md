@@ -1,11 +1,13 @@
 # Wain Hub (repo bpz-hub, was BPZ Hub): notes for Claude
 
+(The vault folder is still `Projects/BPZ Hub/`; the app was renamed, the folder wasn't.)
+
 ## Before any work
-1. Read Ray's Obsidian vault **"bpz claude"** first (on the Mac: `~/Desktop/bpz claude`; on the PC: wherever it's synced). Start with `Start Here.md` and follow its rules, then `Preferences/UI Style.md`, `Preferences/Standards.md`, `Preferences/How I Work.md`, `Projects/Wain Hub/Wain Hub.md` and the newest note in `Projects/Wain Hub/Sessions/`.
+1. Read Ray's Obsidian vault **"bpz claude"** first (on the Mac: `~/Desktop/bpz claude`; on the PC: wherever it's synced). Start with `Start Here.md` and follow its rules, then `Preferences/UI Style.md`, `Preferences/Standards.md`, `Preferences/How I Work.md`, `Projects/BPZ Hub/BPZ Hub.md` and the newest note in `Projects/BPZ Hub/Sessions/`.
 2. Follow `Preferences/Standards.md` (fast and light, safe by default with preview + undo, admin only when needed, typed everywhere, tests for logic, every Windows path checked on the real PC).
 
 ## Before finishing
-Update the vault: decisions in `Projects/Wain Hub/Decisions.md`, fixed bugs in `Projects/Wain Hub/Fixes/`, today's note in `Projects/Wain Hub/Sessions/`, and "Where we're up to" in `Wain Hub.md`. Never put passwords, keys, IPs or personal info in the vault.
+Update the vault: decisions in `Projects/BPZ Hub/Decisions.md`, fixed bugs in `Projects/BPZ Hub/Fixes/`, today's note in `Projects/BPZ Hub/Sessions/`, and "Where we're up to" in `BPZ Hub.md`. Never put passwords, keys, IPs or personal info in the vault.
 
 ## Project map
 | Path | What |

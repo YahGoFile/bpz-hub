@@ -10,6 +10,8 @@ import type { HubEvent } from "../features/hub/types";
 import { NetworkPage } from "../features/network/NetworkPage";
 import { PcStatsPage } from "../features/pc-stats/PcStatsPage";
 import { RaceReady } from "../features/fivem/RaceReady";
+import { joinServer } from "../features/fivem/fivemActions";
+import { hub } from "../features/hub/api";
 import { Toaster } from "../components/toasts";
 import { HomePage } from "../features/home/HomePage";
 import { OptimizePage } from "../features/optimize/OptimizePage";
@@ -73,6 +75,12 @@ export function Shell() {
   const route = useApp((s) => s.route);
   const raceOpen = useApp((s) => s.raceOpen);
   const setRace = useApp((s) => s.setRace);
+  const overlayOn = useApp((s) => s.crosshair.enabled || s.crosshair.stats);
+
+  // Show the overlay window while the crosshair or stats corner is on.
+  useEffect(() => {
+    if (isTauri()) void hub.overlayShow(overlayOn).catch((e) => toast({ tone: "bad", title: "Couldn't show the overlay", body: String(e) }));
+  }, [overlayOn]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -82,13 +90,29 @@ export function Shell() {
     };
     window.addEventListener("keydown", onKey);
     // Alerts from the background watcher (server back, crew joined, ping spike, hot GPU).
-    let unlisten: (() => void) | undefined;
+    // Both listeners are removed on unmount (StrictMode mounts twice in dev).
+    const stops: Array<() => void> = [];
+    let gone = false;
+    const keep = (u: () => void) => (gone ? u() : stops.push(u));
     if (isTauri()) {
-      void listen<HubEvent>("hub-event", (e) => toast({ tone: e.payload.tone, title: e.payload.title, ...(e.payload.body ? { body: e.payload.body } : {}) })).then((u) => (unlisten = u));
+      // Tray menu and the Ctrl+Shift+X hotkey.
+      void listen<string>("tray-action", (e) => {
+        const app = useApp.getState();
+        if (e.payload === "join") void joinServer();
+        else if (e.payload === "race") app.setRace(true);
+        else if (e.payload === "stream") app.setStreamMode(!app.streamMode);
+        else if (e.payload === "crosshair") {
+          const on = !app.crosshair.enabled;
+          app.setCrosshair({ enabled: on });
+          toast({ tone: "info", title: on ? "Crosshair on" : "Crosshair off", body: "Ctrl+Shift+X switches it from inside games." });
+        }
+      }).then(keep);
+      void listen<HubEvent>("hub-event", (e) => toast({ tone: e.payload.tone, title: e.payload.title, ...(e.payload.body ? { body: e.payload.body } : {}) })).then(keep);
     }
     return () => {
       window.removeEventListener("keydown", onKey);
-      unlisten?.();
+      gone = true;
+      stops.forEach((u) => u());
     };
   }, []);
 

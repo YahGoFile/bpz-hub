@@ -61,7 +61,7 @@ export async function drawWrap(canvas: HTMLCanvasElement, w: Wrap): Promise<void
   stat("Top game", w.topGame ? w.topGame[0] : "–", 90, 600);
   stat("Longest session", w.longest ? formatMins(w.longest[1]) : "–", 90, 760);
   stat("Sessions", String(w.sessions), 600, 760);
-  stat("On Metro", `${w.fivemHours.toFixed(1)} h`, 600, 600);
+  stat("On FiveM", `${w.fivemHours.toFixed(1)} h`, 600, 600);
 
   // Per-day bars.
   const top = Math.max(1, ...w.perDay);

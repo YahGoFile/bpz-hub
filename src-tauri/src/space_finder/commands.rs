@@ -80,7 +80,7 @@ pub fn sf_status() -> Status {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sf_drives() -> Vec<DriveInfo> {
     list_drives()
 }
@@ -546,7 +546,7 @@ pub async fn sf_trash_duplicates(
 
 // ---------------------------------------------------------------------------
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sf_reveal(path: String, app: tauri::AppHandle) -> CmdResult<()> {
     app.opener()
         .reveal_item_in_dir(&path)
@@ -559,7 +559,7 @@ pub fn sf_history(limit: Option<usize>, paths: State<'_, AppPaths>) -> Vec<Histo
 }
 
 /// Windows.old and other system clean-ups belong to Windows' own tool.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn sf_open_disk_cleanup() -> CmdResult<()> {
     if !cfg!(windows) {
         return Err(StorageError::Unsupported("Disk Cleanup"));

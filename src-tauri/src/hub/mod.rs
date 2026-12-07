@@ -9,6 +9,7 @@ pub mod games;
 pub mod net;
 pub mod optimize;
 pub mod race;
+pub mod shell;
 pub mod stats;
 pub mod watcher;
 
@@ -29,6 +30,14 @@ use std::sync::Mutex;
 use tauri::{AppHandle, Emitter, Manager};
 
 pub type HubResult<T> = Result<T, HubError>;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedServer {
+    /// Join code or "host:port".
+    pub id: String,
+    pub name: String,
+}
 
 /// Weekly clean-up of safe Quick wins, only when the PC is idle.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -64,9 +73,12 @@ impl Default for Alerts {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct HubSettings {
-    /// cfx.re join code of the pinned server (Metro Networks).
+    /// The pinned server: a cfx.re join code or "host:port".
     pub server_code: Option<String>,
+    /// Its real name, as the server reports it (shown while it's offline).
     pub server_name: Option<String>,
+    /// Every server Ray has added, so he can switch between them.
+    pub servers: Vec<SavedServer>,
     pub crew: Vec<String>,
     /// Join the moment the server comes back after a restart.
     pub auto_join: bool,
@@ -78,6 +90,10 @@ pub struct HubSettings {
     pub race_ready_close: Vec<String>,
     pub alerts: Alerts,
     pub auto_clean: AutoClean,
+    /// The close button hides to the tray (Quit is in the tray menu).
+    pub close_to_tray: bool,
+    /// Nudge after this many minutes of non-stop play (0 = off).
+    pub break_reminder_mins: u32,
 }
 
 impl Default for HubSettings {
@@ -85,6 +101,7 @@ impl Default for HubSettings {
         HubSettings {
             server_code: None,
             server_name: None,
+            servers: Vec::new(),
             crew: Vec::new(),
             auto_join: false,
             ping_targets: vec![
@@ -97,6 +114,8 @@ impl Default for HubSettings {
             race_ready_close: vec!["chrome.exe".into(), "msedge.exe".into(), "EpicGamesLauncher.exe".into()],
             alerts: Alerts::default(),
             auto_clean: AutoClean::default(),
+            close_to_tray: true,
+            break_reminder_mins: 0,
         }
     }
 }
@@ -133,13 +152,22 @@ pub struct HubState {
     /// winget list, cached for a minute (it takes a few seconds).
     pub installed_cache: Mutex<Option<(i64, Vec<bpz_core::apps::winget::Package>)>>,
     pub trace_running: AtomicBool,
+    /// pid -> program name, refreshed every 5 s (the Audio page asks twice a second).
+    pub proc_names: Mutex<(i64, HashMap<u32, String>)>,
 }
 
 impl HubState {
     pub fn new(data: PathBuf) -> Self {
         let server = ServerLive { history: json_store::load(&data.join("server-history.json")), ..Default::default() };
         HubState {
-            settings: Mutex::new(json_store::load(&data.join("settings.json"))),
+            settings: Mutex::new({
+                let mut s: HubSettings = json_store::load(&data.join("settings.json"));
+                // Older settings had one server and no list.
+                if let (Some(id), true) = (s.server_code.clone(), s.servers.is_empty()) {
+                    s.servers.push(SavedServer { name: s.server_name.clone().unwrap_or_else(|| id.clone()), id });
+                }
+                s
+            }),
             data,
             monitor: Mutex::new(Monitor::default()),
             samples: Mutex::new(VecDeque::new()),
@@ -152,6 +180,7 @@ impl HubState {
             installing: AtomicBool::new(false),
             installed_cache: Mutex::new(None),
             trace_running: AtomicBool::new(false),
+            proc_names: Mutex::new((0, HashMap::new())),
         }
     }
 

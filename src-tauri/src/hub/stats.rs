@@ -87,7 +87,7 @@ pub async fn stats_gpu_cards() -> HubResult<Vec<Card>> {
 }
 
 /// Closes a program politely (force only when asked). Windows parts are refused.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn stats_end_process(pid: u32, name: String, force: bool) -> HubResult<()> {
     if process::is_protected(&name) {
         return Err(HubError::msg(format!("{name} is part of Windows, so Wain Hub won't close it.")));

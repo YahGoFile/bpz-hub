@@ -29,7 +29,7 @@ pub const APPS: &[CatalogApp] = &[
     app("Valve.Steam", "Steam", "Game launchers", "The big one."),
     app("EpicGames.EpicGamesLauncher", "Epic Games", "Game launchers", "Fortnite, Rocket League and free weekly games."),
     app("RockstarGames.Launcher", "Rockstar Games Launcher", "Game launchers", "Needed for GTA V and FiveM."),
-    app("Cfx.re.FiveM", "FiveM", "Game launchers", "GTA V roleplay servers like Metro Networks."),
+    app("Cfx.re.FiveM", "FiveM", "Game launchers", "GTA V roleplay servers."),
     app("ElectronicArts.EADesktop", "EA app", "Game launchers", "EA and Origin games."),
     app("Ubisoft.Connect", "Ubisoft Connect", "Game launchers", "Ubisoft games."),
     app("Blizzard.BattleNet", "Battle.net", "Game launchers", "Blizzard and Call of Duty."),
@@ -79,7 +79,7 @@ pub const BUNDLES: &[Bundle] = &[
     Bundle {
         id: "fivem-ready",
         name: "FiveM ready",
-        blurb: "Everything to get on Metro: Rockstar launcher, FiveM, Discord and the runtimes GTA needs.",
+        blurb: "Everything to get on a FiveM server: Rockstar launcher, FiveM, Discord and the runtimes GTA needs.",
         apps: &["Microsoft.VCRedist.2015+.x64", "Microsoft.DirectX", "RockstarGames.Launcher", "Cfx.re.FiveM", "Discord.Discord"],
     },
     Bundle {

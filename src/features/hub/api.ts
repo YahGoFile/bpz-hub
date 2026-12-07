@@ -24,6 +24,9 @@ export interface HubApi {
   fivem(utcOffset: number): Promise<T.FivemOverview>;
   fivemRefresh(): Promise<T.ServerStatus>;
   fivemSetServer(input: string): Promise<T.ServerStatus>;
+  fivemLookup(input: string): Promise<T.ServerStatus>;
+  fivemPin(id: string): Promise<void>;
+  fivemForget(id: string): Promise<void>;
   fivemJoin(): Promise<void>;
   fivemLaunch(): Promise<void>;
   mods(): Promise<T.ModsOverview>;
@@ -84,6 +87,11 @@ export interface HubApi {
   wrap(utcOffset: number): Promise<T.Wrap>;
   savePng(path: string, data: string): Promise<void>;
 
+  overlayShow(visible: boolean): Promise<void>;
+  autostart(): Promise<{ enabled: boolean }>;
+  setAutostart(enabled: boolean): Promise<void>;
+  quit(): Promise<void>;
+
   startupApps(): Promise<T.StartupApp[]>;
   setStartup(id: string, enabled: boolean): Promise<void>;
   powerPlans(): Promise<T.PowerPlan[]>;
@@ -112,6 +120,9 @@ const tauriHub: HubApi = {
   fivem: (utcOffset) => call("fivem_overview", { utcOffset }),
   fivemRefresh: () => call("fivem_refresh"),
   fivemSetServer: (input) => call("fivem_set_server", { input }),
+  fivemLookup: (input) => call("fivem_lookup", { input }),
+  fivemPin: (id) => call("fivem_pin", { id }),
+  fivemForget: (id) => call("fivem_forget_server", { id }),
   fivemJoin: () => call("fivem_join"),
   fivemLaunch: () => call("fivem_launch"),
   mods: () => call("fivem_mods"),
@@ -171,6 +182,11 @@ const tauriHub: HubApi = {
   restoreMods: (id) => call("fivem_backup_restore", { id }),
   wrap: (utcOffset) => call("games_wrap", { utcOffset }),
   savePng: (path, data) => call("games_save_png", { path, data }),
+
+  overlayShow: (visible) => call("overlay_show", { visible }),
+  autostart: () => call("app_autostart"),
+  setAutostart: (enabled) => call("app_set_autostart", { enabled }),
+  quit: () => call("app_quit"),
 
   startupApps: () => call("opt_startup_list"),
   setStartup: (id, enabled) => call("opt_startup_set", { id, enabled }),

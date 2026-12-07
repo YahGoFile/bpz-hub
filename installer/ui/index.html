@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Wain Hub Setup</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="art" data-tauri-drag-region>
+        <div class="glow"></div>
+        <div class="grid-lines"></div>
+        <img src="logo.png" alt="" class="logo" />
+        <div class="brand">WAIN<small>HUB</small></div>
+        <p class="tag">Your gaming PC, tuned.</p>
+        <ul class="perks">
+          <li>FiveM server card, restart watch, crew radar</li>
+          <li>Install any app in one click</li>
+          <li>Space Finder, tweaks and Undo for everything</li>
+        </ul>
+        <span class="ver" id="ver">v0.1.0</span>
+      </aside>
+
+      <main>
+        <header class="bar" data-tauri-drag-region>
+          <span data-tauri-drag-region class="title">Setup</span>
+          <button class="win" id="min" aria-label="Minimise">&#8211;</button>
+          <button class="win close" id="close" aria-label="Close">&#10005;</button>
+        </header>
+
+        <!-- Welcome -->
+        <section class="screen active" id="welcome">
+          <h1 id="welcome-title">Install Wain Hub</h1>
+          <p class="lead" id="welcome-lead">Takes about 20 seconds. No admin needed, nothing extra installed.</p>
+          <div class="note" id="update-note" hidden></div>
+          <label class="opt"><input type="checkbox" id="opt-desktop" checked /><span><b>Desktop shortcut</b><small>An icon on your desktop.</small></span></label>
+          <label class="opt"><input type="checkbox" id="opt-start" /><span><b>Start with Windows</b><small>Opens quietly in the tray so alerts and restart watch keep working.</small></span></label>
+          <label class="opt" id="opt-old-row" hidden><input type="checkbox" id="opt-old" checked /><span><b>Remove the old version</b><small id="opt-old-text">BPZ Hub is installed. Your settings carry over.</small></span></label>
+          <div class="note warn" id="running-note" hidden></div>
+          <div class="actions">
+            <span class="fine" id="demo-note" hidden>Preview: nothing is installed.</span>
+            <button class="btn primary" id="install">Install</button>
+          </div>
+        </section>
+
+        <!-- Installing -->
+        <section class="screen" id="installing">
+          <h1>Installing…</h1>
+          <p class="lead">You can keep doing other things.</p>
+          <div class="progress"><span id="bar"></span></div>
+          <ol class="steps">
+            <li data-step="close"><i></i><span><b>Closing Wain Hub if it's open</b><small></small></span></li>
+            <li data-step="old"><i></i><span><b>Removing the old version</b><small></small></span></li>
+            <li data-step="app"><i></i><span><b>Installing Wain Hub</b><small></small></span></li>
+            <li data-step="shortcuts"><i></i><span><b>Shortcuts and startup</b><small></small></span></li>
+            <li data-step="finish"><i></i><span><b>Finishing up</b><small></small></span></li>
+          </ol>
+        </section>
+
+        <!-- Done -->
+        <section class="screen" id="done">
+          <div class="tick">&#10003;</div>
+          <h1>You're all set</h1>
+          <p class="lead">Wain Hub is installed. Find it in the Start menu any time.</p>
+          <div class="actions">
+            <button class="btn ghost" id="finish">Close</button>
+            <button class="btn primary" id="launch">Open Wain Hub</button>
+          </div>
+        </section>
+
+        <!-- Error -->
+        <section class="screen" id="failed">
+          <div class="tick bad">!</div>
+          <h1>That didn't finish</h1>
+          <p class="lead" id="error-text">Something stopped the install.</p>
+          <p class="fine">Nothing half-done was left behind. Try again, or get the installer from the GitHub releases page.</p>
+          <div class="actions">
+            <button class="btn ghost" id="fail-close">Close</button>
+            <button class="btn primary" id="retry">Try again</button>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script src="app.js"></script>
+  </body>
+</html>

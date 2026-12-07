@@ -124,7 +124,7 @@ pub struct Week {
     pub per_day: [f64; 7],
 }
 
-/// "Your Metro week" from FiveM play sessions.
+/// "Your FiveM week" from FiveM play sessions.
 pub fn week(sessions: &[Session], now: i64, utc_offset: i64) -> Week {
     let local_day = |t: i64| (t + utc_offset).div_euclid(DAY);
     let today = local_day(now);

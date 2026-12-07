@@ -50,20 +50,23 @@ fn find(state: &HubState, id: &str) -> HubResult<Game> {
     cached.or_else(|| load_games(state).into_iter().find(|g| g.id == id)).ok_or_else(|| HubError::msg("That game isn't installed any more."))
 }
 
-#[tauri::command]
-pub fn games_launch(id: String, state: State<'_, HubState>) -> HubResult<()> {
+#[tauri::command(async)]
+pub fn games_launch(id: String, app: tauri::AppHandle) -> HubResult<()> {
+    let state = crate::hub::state(&app);
     let game = find(&state, &id)?;
     process::open(&game.launch)
 }
 
-#[tauri::command]
-pub fn games_open_folder(id: String, state: State<'_, HubState>) -> HubResult<()> {
+#[tauri::command(async)]
+pub fn games_open_folder(id: String, app: tauri::AppHandle) -> HubResult<()> {
+    let state = crate::hub::state(&app);
     let game = find(&state, &id)?;
     process::open(&game.install_dir.to_string_lossy())
 }
 
-#[tauri::command]
-pub fn games_add(exe: PathBuf, name: Option<String>, state: State<'_, HubState>) -> HubResult<()> {
+#[tauri::command(async)]
+pub fn games_add(exe: PathBuf, name: Option<String>, app: tauri::AppHandle) -> HubResult<()> {
+    let state = crate::hub::state(&app);
     if !exe.to_string_lossy().to_ascii_lowercase().ends_with(".exe") || !exe.is_file() {
         return Err(HubError::msg("Pick the game's .exe file."));
     }
@@ -108,7 +111,7 @@ pub fn games_wrap(utc_offset: i64, state: State<'_, HubState>) -> Wrap {
 }
 
 /// Saves the weekly wrap picture where Ray chose (from the save dialog).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn games_save_png(path: PathBuf, data: String) -> HubResult<()> {
     if !path.to_string_lossy().to_ascii_lowercase().ends_with(".png") {
         return Err(HubError::msg("Save it as a .png file."));

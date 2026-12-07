@@ -41,7 +41,7 @@ pub fn pick(games: &[Game], now: i64, crew_on: usize, seed: u64) -> Option<Pick>
         let is_gta = game.name.to_lowercase().contains("grand theft auto");
         if is_gta && crew_on > 0 {
             score += 4.0;
-            reason = format!("{crew_on} of your crew {} on Metro right now.", if crew_on == 1 { "is" } else { "are" });
+            reason = format!("{crew_on} of your crew {} on your server right now.", if crew_on == 1 { "is" } else { "are" });
         }
         // Small per-press wobble so "pick again" gives something different.
         let wobble = ((seed.wrapping_mul(6364136223846793005).wrapping_add(i as u64 * 1442695040888963407)) >> 33) % 1000;

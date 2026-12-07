@@ -67,6 +67,7 @@ export interface AutoClean {
 export interface HubSettings {
   serverCode: string | null;
   serverName: string | null;
+  servers: SavedServer[];
   crew: string[];
   autoJoin: boolean;
   pingTargets: Target[];
@@ -76,6 +77,8 @@ export interface HubSettings {
   raceReadyClose: string[];
   alerts: Alerts;
   autoClean: AutoClean;
+  closeToTray: boolean;
+  breakReminderMins: number;
 }
 
 export interface Player {
@@ -109,11 +112,17 @@ export interface Week {
   perDay: number[];
 }
 
+export interface SavedServer {
+  id: string;
+  name: string;
+}
+
 export interface FivemOverview {
   installed: boolean;
   running: boolean;
   gameRunning: boolean;
   serverCode: string | null;
+  servers: SavedServer[];
   server: ServerStatus | null;
   serverError: string | null;
   restartSchedule: number[];

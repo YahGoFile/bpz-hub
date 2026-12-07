@@ -1,7 +1,8 @@
 use super::{blocking, HubResult, HubState};
 use bpz_core::fivem::crash::{self, CrashReport};
 use bpz_core::fivem::mods::{self, ModItem, ModSets};
-use bpz_core::fivem::server::{self, ServerStatus};
+use bpz_core::fivem::server::{self, ServerRef, ServerStatus};
+use super::SavedServer;
 use bpz_core::fivem::watch::{self, Session, Week};
 use bpz_core::fivem::{self as core_fivem, gta};
 use bpz_core::{json_store, process, HubError};
@@ -16,6 +17,7 @@ pub struct FivemOverview {
     pub running: bool,
     pub game_running: bool,
     pub server_code: Option<String>,
+    pub servers: Vec<SavedServer>,
     pub server: Option<ServerStatus>,
     pub server_error: Option<String>,
     pub restart_schedule: Vec<u32>,
@@ -32,8 +34,9 @@ pub fn sessions(state: &HubState) -> Vec<Session> {
     json_store::load(&state.file("fivem-sessions.json"))
 }
 
-#[tauri::command]
-pub fn fivem_overview(utc_offset: i64, state: State<'_, HubState>) -> FivemOverview {
+#[tauri::command(async)]
+pub fn fivem_overview(utc_offset: i64, app: tauri::AppHandle) -> FivemOverview {
+    let state = crate::hub::state(&app);
     let settings = state.settings();
     let procs = process::list(&mut sysinfo::System::new());
     let live = state.server.lock();
@@ -57,6 +60,7 @@ pub fn fivem_overview(utc_offset: i64, state: State<'_, HubState>) -> FivemOverv
         running: procs.iter().any(|p| core_fivem::is_fivem_process(&p.name)),
         game_running: procs.iter().any(|p| core_fivem::is_game_process(&p.name)),
         server_code: settings.server_code.clone(),
+        servers: settings.servers.clone(),
         server: status,
         server_error: error,
         next_restart: watch::next_restart(&schedule, now, utc_offset),
@@ -72,12 +76,24 @@ pub fn fivem_overview(utc_offset: i64, state: State<'_, HubState>) -> FivemOverv
 /// Fetches the server now (the watcher also does every 30 s).
 pub fn refresh(state: &HubState) -> HubResult<ServerStatus> {
     let settings = state.settings();
-    let code = settings.server_code.clone().ok_or_else(|| HubError::msg("Add your server first."))?;
-    let result = server::fetch(&code, settings.server_name.as_deref());
+    let stored = settings.server_code.clone().ok_or_else(|| HubError::msg("Add your server first."))?;
+    let target = ServerRef::from_stored(&stored).ok_or_else(|| HubError::msg("The saved server link looks broken. Add it again."))?;
+    let result = server::fetch(&target, settings.server_name.as_deref());
     let mut live = state.server.lock().map_err(|_| HubError::msg("Busy"))?;
     live.last_fetch = bpz_core::now_secs();
     match result {
         Ok(status) => {
+            // Keep the saved name in step with what the server calls itself now.
+            if status.online && settings.server_name.as_deref() != Some(status.name.as_str()) && status.name != stored {
+                let mut next = settings.clone();
+                next.server_name = Some(status.name.clone());
+                if let Some(saved) = next.servers.iter_mut().find(|s| s.id == stored) {
+                    saved.name = status.name.clone();
+                }
+                drop(live);
+                let _ = state.save_settings(next);
+                live = state.server.lock().map_err(|_| HubError::msg("Busy"))?;
+            }
             live.crew_online = status.player_list.as_deref().map(|p| watch::crew_online(p, &settings.crew)).unwrap_or_default();
             live.status = Some(status.clone());
             live.error = None;
@@ -95,36 +111,113 @@ pub async fn fivem_refresh(app: AppHandle) -> HubResult<ServerStatus> {
     blocking(move || refresh(&super::state(&app))).await
 }
 
+fn parse(input: &str) -> HubResult<ServerRef> {
+    server::parse_input(input).ok_or_else(|| {
+        HubError::msg("That doesn't look like a server. Paste its cfx.re/join link, the code (like abc123) or its IP:port.")
+    })
+}
+
+/// Looks a server up without saving it (the "Found: Server name" preview).
 #[tauri::command]
-pub async fn fivem_set_server(input: String, app: AppHandle) -> HubResult<ServerStatus> {
+pub async fn fivem_lookup(input: String) -> HubResult<ServerStatus> {
     blocking(move || {
-        let state = super::state(&app);
-        let code = server::join_code(&input).ok_or_else(|| HubError::msg("That doesn't look like a cfx.re join link. It looks like cfx.re/join/abc123."))?;
-        let status = server::fetch(&code, None)?;
+        let target = parse(&input)?;
+        let status = server::fetch(&target, None)?;
         if !status.online {
-            return Err(HubError::msg("Couldn't find that server in the FiveM list. Check the code, or try again if it's restarting."));
+            return Err(HubError::msg(match target {
+                ServerRef::Code(_) => "Couldn't find that server. Check the code; if the server is restarting, try again in a minute.",
+                ServerRef::Address(_) => "Nothing answered at that address. Check the IP and port, or try again if it's restarting.",
+            }));
         }
-        let mut settings = state.settings();
-        if settings.server_code.as_deref() != Some(code.as_str()) {
-            if let Ok(mut live) = state.server.lock() {
-                *live = Default::default();
-            }
-        }
-        settings.server_code = Some(code);
-        settings.server_name = Some(status.name.clone());
-        state.save_settings(settings)?;
-        refresh(&state)
+        Ok(status)
     })
     .await
 }
 
-#[tauri::command]
-pub fn fivem_join(state: State<'_, HubState>) -> HubResult<()> {
-    let code = state.settings().server_code.ok_or_else(|| HubError::msg("Add your server first."))?;
-    process::open(&format!("fivem://connect/cfx.re/join/{code}"))
+/// Pins a server (adds it to the saved list too). Its real name is used everywhere.
+pub fn pin(state: &HubState, target: &ServerRef, name: &str) -> HubResult<()> {
+    let stored = target.stored();
+    let mut settings = state.settings();
+    if settings.server_code.as_deref() != Some(stored.as_str()) {
+        if let Ok(mut live) = state.server.lock() {
+            *live = Default::default();
+        }
+        let _ = std::fs::remove_file(state.file("server-history.json"));
+    }
+    settings.server_code = Some(stored.clone());
+    settings.server_name = Some(name.to_string());
+    match settings.servers.iter_mut().find(|s| s.id == stored) {
+        Some(s) => s.name = name.to_string(),
+        None => settings.servers.push(SavedServer { id: stored, name: name.to_string() }),
+    }
+    state.save_settings(settings)
 }
 
 #[tauri::command]
+pub async fn fivem_set_server(input: String, app: AppHandle) -> HubResult<ServerStatus> {
+    blocking(move || {
+        let state = super::state(&app);
+        let target = parse(&input)?;
+        let status = server::fetch(&target, None)?;
+        if !status.online {
+            return Err(HubError::msg("Couldn't find that server right now. Check the link; if it's restarting, try again in a minute."));
+        }
+        pin(&state, &target, &status.name)?;
+        // Use the answer we already have instead of asking the server again.
+        if let Ok(mut live) = state.server.lock() {
+            let crew = state.settings().crew;
+            live.crew_online = status.player_list.as_deref().map(|p| watch::crew_online(p, &crew)).unwrap_or_default();
+            live.status = Some(status.clone());
+            live.error = None;
+            live.last_fetch = bpz_core::now_secs();
+        }
+        Ok(status)
+    })
+    .await
+}
+
+/// Switches to a saved server.
+#[tauri::command]
+pub async fn fivem_pin(id: String, app: AppHandle) -> HubResult<()> {
+    blocking(move || {
+        let state = super::state(&app);
+        let name = state.settings().servers.iter().find(|s| s.id == id).map(|s| s.name.clone()).ok_or_else(|| HubError::msg("That server isn't saved."))?;
+        pin(&state, &parse(&id)?, &name)?;
+        let _ = refresh(&state);
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command(async)]
+pub fn fivem_forget_server(id: String, app: tauri::AppHandle) -> HubResult<()> {
+    let state = crate::hub::state(&app);
+    let mut settings = state.settings();
+    settings.servers.retain(|s| s.id != id);
+    if settings.server_code.as_deref() == Some(id.as_str()) {
+        let next = settings.servers.first().cloned();
+        settings.server_code = next.as_ref().map(|s| s.id.clone());
+        settings.server_name = next.map(|s| s.name);
+        if let Ok(mut live) = state.server.lock() {
+            *live = Default::default();
+        }
+    }
+    state.save_settings(settings)
+}
+
+/// What FiveM opens to join the pinned server.
+pub fn connect_url(state: &HubState) -> HubResult<String> {
+    let stored = state.settings().server_code.ok_or_else(|| HubError::msg("Add your server first."))?;
+    Ok(parse(&stored)?.connect_url())
+}
+
+#[tauri::command(async)]
+pub fn fivem_join(app: tauri::AppHandle) -> HubResult<()> {
+    let state = crate::hub::state(&app);
+    process::open(&connect_url(&state)?)
+}
+
+#[tauri::command(async)]
 pub fn fivem_launch() -> HubResult<()> {
     let dir = core_fivem::install_dir().ok_or_else(|| HubError::msg("FiveM isn't installed in the usual place."))?;
     process::open(&dir.join("FiveM.exe").to_string_lossy())
@@ -151,8 +244,9 @@ fn ensure_closed() -> HubResult<()> {
     Ok(())
 }
 
-#[tauri::command]
-pub fn fivem_mods(state: State<'_, HubState>) -> ModsOverview {
+#[tauri::command(async)]
+pub fn fivem_mods(app: tauri::AppHandle) -> ModsOverview {
+    let state = crate::hub::state(&app);
     let app_dir = core_fivem::app_dir();
     let procs = process::list(&mut sysinfo::System::new());
     ModsOverview {
@@ -163,7 +257,7 @@ pub fn fivem_mods(state: State<'_, HubState>) -> ModsOverview {
     }
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fivem_mod_toggle(id: String, enabled: bool) -> HubResult<()> {
     ensure_closed()?;
     mods::set_enabled(&app_dir()?, &id, enabled)
@@ -196,8 +290,9 @@ pub fn fivem_mod_set_delete(name: String, state: State<'_, HubState>) -> HubResu
 }
 
 /// Switches to a set. Returns the mods that were on before (for Undo).
-#[tauri::command]
-pub fn fivem_mod_set_apply(name: String, state: State<'_, HubState>) -> HubResult<Vec<String>> {
+#[tauri::command(async)]
+pub fn fivem_mod_set_apply(name: String, app: tauri::AppHandle) -> HubResult<Vec<String>> {
+    let state = crate::hub::state(&app);
     ensure_closed()?;
     let path = state.file("mod-sets.json");
     let mut sets: ModSets = json_store::load(&path);
@@ -209,7 +304,7 @@ pub fn fivem_mod_set_apply(name: String, state: State<'_, HubState>) -> HubResul
 }
 
 /// Turns on exactly these mods (Undo for a set switch).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fivem_mods_restore(ids: Vec<String>) -> HubResult<()> {
     ensure_closed()?;
     mods::apply(&app_dir()?, &ids).map(|_| ())
@@ -234,7 +329,7 @@ pub async fn fivem_crashes() -> HubResult<Crashes> {
 }
 
 /// What One-click fix would close (so Ray can say yes first).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fivem_fix_plan() -> Vec<String> {
     let procs = process::list(&mut sysinfo::System::new());
     let mut names: Vec<String> = procs.iter().filter(|p| core_fivem::is_fivem_process(&p.name)).map(|p| p.name.clone()).collect();
@@ -271,8 +366,9 @@ pub struct GtaOverview {
     pub game_running: bool,
 }
 
-#[tauri::command]
-pub fn fivem_gta(state: State<'_, HubState>) -> GtaOverview {
+#[tauri::command(async)]
+pub fn fivem_gta(app: tauri::AppHandle) -> GtaOverview {
+    let state = crate::hub::state(&app);
     let path = gta::settings_path();
     let procs = process::list(&mut sysinfo::System::new());
     GtaOverview {
@@ -284,14 +380,16 @@ pub fn fivem_gta(state: State<'_, HubState>) -> GtaOverview {
     }
 }
 
-#[tauri::command]
-pub fn fivem_gta_apply(preset: String, state: State<'_, HubState>) -> HubResult<usize> {
+#[tauri::command(async)]
+pub fn fivem_gta_apply(preset: String, app: tauri::AppHandle) -> HubResult<usize> {
+    let state = crate::hub::state(&app);
     let path = gta::settings_path().ok_or_else(|| HubError::msg("Couldn't find GTA's settings.xml. Start GTA once so it creates it."))?;
     gta::apply(&path, &state.file("gta-backups"), &preset).map(|(_, changed)| changed)
 }
 
-#[tauri::command]
-pub fn fivem_gta_restore(state: State<'_, HubState>) -> HubResult<()> {
+#[tauri::command(async)]
+pub fn fivem_gta_restore(app: tauri::AppHandle) -> HubResult<()> {
+    let state = crate::hub::state(&app);
     let path = gta::settings_path().ok_or_else(|| HubError::msg("Couldn't find GTA's settings.xml."))?;
     gta::restore_latest(&path, &state.file("gta-backups")).map(|_| ())
 }

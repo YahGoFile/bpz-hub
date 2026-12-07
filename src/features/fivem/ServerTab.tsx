@@ -1,11 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Clock, Flag, Link2, Play, RefreshCw, Rocket, Sparkles, UserPlus, Users, Wrench, X } from "lucide-react";
 import { BigNumber, Button, Card, Chip, Dialog, Skeleton } from "../../components/ui";
 import { Bars, LoadError, Sparkline, Toggle, countdown, errorText, usePoll, useLoad } from "../../components/kit";
 import { toast } from "../../components/toasts";
 import { timeAgo } from "../../lib/format";
 import { hub, utcOffset } from "../hub/api";
-import type { FivemOverview } from "../hub/types";
+import type { FivemOverview, ServerStatus } from "../hub/types";
 import { cleanFivemCache, joinServer } from "./fivemActions";
 import { RaceReady } from "./RaceReady";
 import { Badges, Heatmap } from "./InsightsRow";
@@ -18,30 +18,70 @@ const clock = (mins: number) => {
   return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).toLowerCase();
 };
 
-function AddServer({ onDone, current }: { onDone: () => void; current?: string | null }) {
-  const [input, setInput] = useState(current ? `cfx.re/join/${current}` : "");
-  const [busy, setBusy] = useState(false);
+/** Paste any link: shows "Found: <name>" before adding, so it's obvious it worked. */
+function AddServer({ onDone }: { onDone: () => void }) {
+  const [input, setInput] = useState("");
+  const [found, setFound] = useState<ServerStatus | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setFound(null);
+    setError(null);
+    const value = input.trim();
+    if (value.length < 4) return;
+    let alive = true;
+    setLooking(true);
+    const timer = window.setTimeout(() => {
+      hub
+        .fivemLookup(value)
+        .then((s) => alive && setFound(s))
+        .catch((e) => alive && setError(errorText(e)))
+        .finally(() => alive && setLooking(false));
+    }, 600);
+    return () => {
+      alive = false;
+      window.clearTimeout(timer);
+      setLooking(false);
+    };
+  }, [input]);
+
   const save = async () => {
-    setBusy(true);
+    setSaving(true);
     try {
       const s = await hub.fivemSetServer(input);
-      toast({ tone: "good", title: `Pinned ${s.name}` });
+      toast({ tone: "good", title: `Added ${s.name}` });
+      setInput("");
       onDone();
     } catch (e) {
       toast({ tone: "bad", title: "Couldn't add that server", body: errorText(e) });
     } finally {
-      setBusy(false);
+      setSaving(false);
     }
   };
   return (
     <div className="flex flex-col gap-2">
       <div className="flex gap-2">
-        <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && void save()} placeholder="cfx.re/join/abc123" aria-label="Server join link" className="h-10 flex-1 rounded-md border border-line bg-card px-3 font-mono text-[13px]" />
-        <Button look="primary" icon={<Link2 size={16} />} disabled={busy || !input.trim()} onClick={() => void save()}>
-          {busy ? "Checking…" : "Pin server"}
+        <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => e.key === "Enter" && found && void save()} placeholder="cfx.re/join/abc123, abc123 or 1.2.3.4:30120" aria-label="Server link, code or IP" className="h-10 flex-1 rounded-md border border-line bg-card px-3 font-mono text-[13px]" />
+        <Button look="primary" icon={<Link2 size={16} />} disabled={!found || saving} onClick={() => void save()}>
+          {saving ? "Adding…" : "Add server"}
         </Button>
       </div>
-      <small className="text-xs text-faint">Find it in FiveM's server list (the cfx.re/join link) or on the server's Discord.</small>
+      {looking && <small className="text-xs text-mute">Looking it up…</small>}
+      {found && (
+        <div className="flex items-center gap-3 rounded-md border border-acc/50 bg-soft px-3 py-2">
+          <span className="size-2 rounded-full bg-good" />
+          <span className="min-w-0 flex-1">
+            <b className="block truncate text-[13px] font-medium">Found: {found.name}</b>
+            <small className="text-xs text-mute">
+              {found.players}/{found.maxPlayers || "?"} players{found.pingMs !== null ? ` · ${Math.round(found.pingMs)} ms` : ""}
+            </small>
+          </span>
+        </div>
+      )}
+      {error && !looking && <small className="text-xs text-bad">{error}</small>}
+      <small className="text-xs text-faint">Works with the cfx.re/join link, the code on its own, "connect …" from the F8 console, the servers.fivem.net page link, or IP:port.</small>
     </div>
   );
 }
@@ -118,10 +158,10 @@ export function ServerTab() {
     return (
       <Card className="max-w-[720px]">
         <div>
-          <h2 className="text-lg font-semibold">{editing ? "Change your server" : "Pin your server"}</h2>
-          <p className="text-[13px] text-mute">Paste Metro Networks' join link. Wain Hub then shows players, ping and restarts, and can join you in one click.</p>
+          <h2 className="text-lg font-semibold">{editing ? "Add another server" : "Add your server"}</h2>
+          <p className="text-[13px] text-mute">Paste any FiveM server's link. Wain Hub reads its real name, then shows players, ping and restarts, and joins you in one click.</p>
         </div>
-        <AddServer current={data.serverCode} onDone={() => { setEditing(false); void overview.reload(); }} />
+        <AddServer onDone={() => { setEditing(false); void overview.reload(); }} />
         {editing && (
           <Button look="ghost" className="self-start" onClick={() => setEditing(false)}>
             Cancel
@@ -136,6 +176,29 @@ export function ServerTab() {
 
   return (
     <div className="flex flex-col gap-4">
+      {data.servers.length > 1 && (
+        <div role="radiogroup" aria-label="Saved servers" className="flex flex-wrap items-center gap-2">
+          {data.servers.map((sv) => {
+            const on = sv.id === data.serverCode;
+            return (
+              <span key={sv.id} className={`flex items-center rounded-full border ${on ? "border-acc bg-soft" : "border-line bg-card"}`}>
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => !on && void hub.fivemPin(sv.id).then(() => overview.reload()).catch((e) => toast({ tone: "bad", title: "Couldn't switch", body: errorText(e) }))}
+                  className={`h-8 pl-3 pr-2 text-[13px] ${on ? "text-ink" : "text-mute hover:text-ink"}`}
+                >
+                  {sv.name}
+                </button>
+                <button type="button" aria-label={`Forget ${sv.name}`} onClick={() => void hub.fivemForget(sv.id).then(() => overview.reload())} className="pr-2.5 text-faint hover:text-bad">
+                  <X size={13} />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         {/* Server card */}
         <Card highlighted={!!s?.online} className="gap-5">
@@ -195,7 +258,7 @@ export function ServerTab() {
           )}
           {stream && <span className={`text-xs ${s?.online ? "text-hi-mute" : "text-faint"}`}>Stream mode: names and addresses hidden.</span>}
           <button type="button" onClick={() => setEditing(true)} className={`self-start text-xs underline-offset-2 hover:underline ${s?.online ? "text-hi-mute" : "text-faint"}`}>
-            Change server
+            Add another server
           </button>
         </Card>
 
@@ -240,7 +303,7 @@ export function ServerTab() {
                 <li key={c} className="flex items-center gap-2 text-[13px]">
                   <i className={`size-2 rounded-full ${on ? "bg-good" : "bg-hover"}`} />
                   <span className="flex-1">{hide(c, ci, "Crew")}</span>
-                  <span className="text-xs text-mute">{on ? "On Metro" : "Offline"}</span>
+                  <span className="text-xs text-mute">{on ? "Online" : "Offline"}</span>
                   <button type="button" aria-label={`Remove ${c}`} onClick={() => void saveSettings((x) => (x.crew = x.crew.filter((n) => n !== c)))} className="text-faint hover:text-bad">
                     <X size={14} />
                   </button>
@@ -262,7 +325,7 @@ export function ServerTab() {
         <Card className="gap-3">
           <div className="flex items-center gap-2">
             <Rocket size={16} className="text-acc" />
-            <h3 className="flex-1 font-semibold">Your Metro week</h3>
+            <h3 className="flex-1 font-semibold">Your FiveM week</h3>
             {data.week.streak > 1 && <Chip tone="accent">{data.week.streak} day streak</Chip>}
           </div>
           <div className="flex gap-6">

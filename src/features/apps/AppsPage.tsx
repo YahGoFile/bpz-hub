@@ -289,7 +289,7 @@ export function AppsPage() {
                             Update
                           </Button>
                         )}
-                        {p.source === "winget" || p.id.includes(".") ? (
+                        {/^[A-Za-z0-9.\-_+]+$/.test(p.id) ? (
                           <Button size="s" look="ghost" icon={<Trash2 size={13} />} onClick={() => setRemoving(p)}>
                             Uninstall
                           </Button>

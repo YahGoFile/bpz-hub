@@ -6,7 +6,7 @@ use bpz_core::games::profiles::{undo_summary, ActiveSession, GameProfile};
 use bpz_core::optimize::power;
 use bpz_core::process::{self, ProcInfo};
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::AppHandle;
 
 /// Applies a profile and remembers how to undo it.
 pub fn apply(state: &HubState, game_id: &str, game_name: &str, profile: &GameProfile, procs: &[ProcInfo]) -> ActiveSession {
@@ -107,7 +107,7 @@ pub async fn race_check(app: AppHandle) -> HubResult<Vec<Check>> {
                 }
             }
             Some(s) => checks.push(check("server", "Server", "warn", format!("{} is offline (restarting?). Restart watch can join you when it's back.", s.name))),
-            None => checks.push(check("server", "Server", "warn", "No server pinned yet. Add Metro Networks in FiveM.".into())),
+            None => checks.push(check("server", "Server", "warn", "No server pinned yet. Add yours in FiveM.".into())),
         }
         // FiveM cache size.
         if let Some(app_dir) = bpz_core::fivem::app_dir() {
@@ -177,8 +177,9 @@ pub async fn race_go(app: AppHandle) -> HubResult<ActiveSession> {
     .await
 }
 
-#[tauri::command]
-pub fn race_undo(state: State<'_, HubState>) -> Vec<String> {
+#[tauri::command(async)]
+pub fn race_undo(app: tauri::AppHandle) -> Vec<String> {
+    let state = crate::hub::state(&app);
     let session = state.session.lock().ok().and_then(|mut s| s.take());
     session.map(|s| undo(&state, &s)).unwrap_or_default()
 }

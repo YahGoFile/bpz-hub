@@ -9,10 +9,31 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const jiggle = (base: number, spread: number) => Math.max(0, base + (Math.random() - 0.5) * spread);
 const DAY = 86_400;
 
+/** Same rules as the Rust parser (crates/hub/src/fivem/server.rs), for the preview. */
+export function parseServer(input: string): string | null {
+  let t = input.trim().replace(/^["'<]|["'>]$/g, "");
+  for (const p of ["connect ", "fivem://connect/", "https://", "http://", "www."]) if (t.toLowerCase().startsWith(p)) t = t.slice(p.length).trim();
+  const m = t.match(/(?:cfx\.re\/join\/|\/servers\/detail\/|\/join\/)([A-Za-z0-9]+)/i);
+  if (m) return m[1]!.length >= 4 && m[1]!.length <= 12 ? m[1]!.toLowerCase() : null;
+  t = t.replace(/\/+$/, "");
+  const hostPort = t.match(/^([A-Za-z0-9.-]+):(\d{1,5})$/);
+  if (hostPort) return Number(hostPort[2]) > 0 && Number(hostPort[2]) < 65536 ? `${hostPort[1]!.toLowerCase()}:${hostPort[2]}` : null;
+  if (/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(t)) return `${t.toLowerCase()}:30120`;
+  return /^[A-Za-z0-9]{4,12}$/.test(t) ? t.toLowerCase() : null;
+}
+
+/** The preview has no internet, so each server gets a made-up name from its code. */
+function sampleName(ref: string): string {
+  const names = ["Sunset City RP", "Harbour Heights Roleplay", "Blue Line Policing", "Southside Street Racing", "Outback RP", "Neon Nights", "Coastline County", "Northside Drift Club"];
+  const n = [...ref].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 1000, 7);
+  return names[n % names.length]!;
+}
+
 export function createHubMock(): HubApi {
   let settings: T.HubSettings = {
-    serverCode: "metro1",
-    serverName: "Metro Networks",
+    serverCode: null,
+    serverName: null,
+    servers: [],
     crew: ["Jonno", "Kez", "Maz"],
     autoJoin: false,
     pingTargets: [
@@ -33,6 +54,8 @@ export function createHubMock(): HubApi {
     raceReadyClose: ["chrome.exe", "msedge.exe", "EpicGamesLauncher.exe"],
     alerts: { serverOnline: true, crew: true, pingSpike: true, temps: true },
     autoClean: { enabled: true, everyDays: 7, lastRun: now() - DAY * 3 },
+    closeToTray: true,
+    breakReminderMins: 120,
   };
   let session: T.ActiveSession | null = null;
   const games: T.Game[] = [
@@ -55,9 +78,9 @@ export function createHubMock(): HubApi {
   const players = () => (serverOnline ? Math.round(jiggle(212, 8)) : 0);
   const playerList: T.Player[] = ["Jonno", "Kez", "Officer Dingo", "Bazza_V", "Sheila", "Mick Taylor", "Tradie Tom", "Gazza", "Shazza", "Robbo"].map((name, i) => ({ name, id: i + 1, ping: 20 + i * 3 }));
   const server = (): T.ServerStatus => ({
-    code: settings.serverCode ?? "metro1",
+    code: settings.serverCode ?? "",
     online: serverOnline,
-    name: settings.serverName ?? "Metro Networks",
+    name: settings.serverName ?? "Your server",
     description: "Serious Aussie RP. Whitelisted jobs, custom cars.",
     players: players(),
     maxPlayers: 400,
@@ -76,9 +99,9 @@ export function createHubMock(): HubApi {
     { id: "mods/Better Sirens.rpf", kind: "mods", name: "Better Sirens.rpf", size: 38_000_000, modified: now() - DAY * 9, enabled: false },
     { id: "plugins/dxgi.dll", kind: "plugins", name: "dxgi.dll", size: 4_200_000, modified: now() - DAY * 30, enabled: true },
     { id: "plugins/reshade-shaders", kind: "plugins", name: "reshade-shaders", size: 64_000_000, modified: now() - DAY * 30, enabled: true },
-    { id: "plugins/Metro Visuals.ini", kind: "plugins", name: "Metro Visuals.ini", size: 12_000, modified: now() - DAY * 2, enabled: true },
+    { id: "plugins/RP Visuals.ini", kind: "plugins", name: "RP Visuals.ini", size: 12_000, modified: now() - DAY * 2, enabled: true },
   ];
-  let sets: T.ModSets = { sets: { "Metro – visuals": ["mods/NVE Lite.rpf", "plugins/dxgi.dll", "plugins/reshade-shaders", "plugins/Metro Visuals.ini"], Clean: [] }, active: "Metro – visuals" };
+  let sets: T.ModSets = { sets: { "RP visuals": ["mods/NVE Lite.rpf", "plugins/dxgi.dll", "plugins/reshade-shaders", "plugins/RP Visuals.ini"], Clean: [] }, active: "RP visuals" };
   let gtaCurrent: string | null = "balanced";
   const speedHistory: T.SpeedResult[] = [
     { at: now() - DAY * 2, downloadMbps: 94.2, uploadMbps: 19.6, pingMs: 11.4, jitterMs: 1.8, server: "Cloudflare SYD" },
@@ -140,7 +163,7 @@ export function createHubMock(): HubApi {
     { id: "Valve.Steam", name: "Steam", category: "Game launchers", blurb: "The big one." },
     { id: "EpicGames.EpicGamesLauncher", name: "Epic Games", category: "Game launchers", blurb: "Fortnite, Rocket League and free weekly games." },
     { id: "RockstarGames.Launcher", name: "Rockstar Games Launcher", category: "Game launchers", blurb: "Needed for GTA V and FiveM." },
-    { id: "Cfx.re.FiveM", name: "FiveM", category: "Game launchers", blurb: "GTA V roleplay servers like Metro Networks." },
+    { id: "Cfx.re.FiveM", name: "FiveM", category: "Game launchers", blurb: "GTA V roleplay servers." },
     { id: "Blizzard.BattleNet", name: "Battle.net", category: "Game launchers", blurb: "Blizzard and Call of Duty." },
     { id: "Discord.Discord", name: "Discord", category: "Chat", blurb: "Voice and text with your crew." },
     { id: "TeamSpeakSystems.TeamSpeakClient", name: "TeamSpeak", category: "Chat", blurb: "Low-latency voice, used by some RP servers." },
@@ -176,6 +199,7 @@ export function createHubMock(): HubApi {
     { id: "web-search-off", name: "No web results in Start", blurb: "Start menu search only shows your apps and files, not Bing.", category: "Windows", admin: false, restart: true, impact: "Faster search", on: false, canUndo: false },
     { id: "file-extensions", name: "Show file extensions", blurb: "Shows .exe, .zip and so on, so a fake \"photo.jpg.exe\" is easy to spot.", category: "Windows", admin: false, restart: false, impact: "Safer", on: true, canUndo: false },
   ];
+  let autostartOn = false;
   let dnsCurrent = { servers: ["192.168.1.1"], manual: false };
   let backups: T.ModBackup[] = [{ id: `mods-${now() - DAY * 4}`, created: now() - DAY * 4, size: 3.6 * GB, items: 6 }];
 
@@ -186,7 +210,7 @@ export function createHubMock(): HubApi {
         winget: "v1.9.25200",
         apps: catalogApps,
         bundles: [
-          { id: "fivem-ready", name: "FiveM ready", blurb: "Everything to get on Metro: Rockstar launcher, FiveM, Discord and the runtimes GTA needs.", apps: ["Microsoft.VCRedist.2015+.x64", "Microsoft.DirectX", "RockstarGames.Launcher", "Cfx.re.FiveM", "Discord.Discord"] },
+          { id: "fivem-ready", name: "FiveM ready", blurb: "Everything to get on a FiveM server: Rockstar launcher, FiveM, Discord and the runtimes GTA needs.", apps: ["Microsoft.VCRedist.2015+.x64", "Microsoft.DirectX", "RockstarGames.Launcher", "Cfx.re.FiveM", "Discord.Discord"] },
           { id: "new-pc", name: "New gaming PC", blurb: "Steam, Epic, Discord, a browser, 7-Zip, VLC and the game runtimes.", apps: ["Microsoft.VCRedist.2015+.x64", "Microsoft.DirectX", "Valve.Steam", "EpicGames.EpicGamesLauncher", "Discord.Discord", "Google.Chrome", "7zip.7zip", "VideoLAN.VLC"] },
           { id: "streamer", name: "Streamer kit", blurb: "OBS, Medal for clips, Spotify.", apps: ["OBSProject.OBSStudio", "MedalB.V.Medal", "Spotify.Spotify"] },
           { id: "tuner", name: "PC tuner", blurb: "MSI Afterburner and HWiNFO.", apps: ["Guru3D.Afterburner", "REALiX.HWiNFO"] },
@@ -302,6 +326,14 @@ export function createHubMock(): HubApi {
       return { weekStart: Math.floor(d.getTime() / 1000), hours: 21.4, sessions: 11, gamesPlayed: 3, topGame: ["FiveM", 16.2], longest: ["FiveM", 241], fivemHours: 16.2, perDay: [2.1, 3.4, 0, 1.2, 6.1, 6.4, 2.2] };
     },
     async savePng() {},
+    async overlayShow() {},
+    async autostart() {
+      return { enabled: autostartOn };
+    },
+    async setAutostart(enabled) {
+      autostartOn = enabled;
+    },
+    async quit() {},
     async settings() {
       await wait(80);
       return structuredClone(settings);
@@ -333,7 +365,7 @@ export function createHubMock(): HubApi {
     },
     async pick(crewOn, seed) {
       await wait(300);
-      if (crewOn > 0 && seed % 3 !== 2) return { gameId: "steam:271590", reason: `${crewOn} of your crew ${crewOn === 1 ? "is" : "are"} on Metro right now.` };
+      if (crewOn > 0 && seed % 3 !== 2) return { gameId: "steam:271590", reason: `${crewOn} of your crew ${crewOn === 1 ? "is" : "are"} on your server right now.` };
       const pool = ["epic:Sugar", "steam:244210", "steam:1551360"];
       const gameId = pool[seed % pool.length]!;
       const g = games.find((x) => x.id === gameId)!;
@@ -350,7 +382,7 @@ export function createHubMock(): HubApi {
       await wait(900);
       return [
         { id: "driver", label: "Graphics driver", status: "warn", detail: "Your graphics driver is about 7 months old. New drivers often fix FiveM crashes and add FPS." },
-        { id: "server", label: "Server", status: "ok", detail: `Metro Networks is online, ${players()}/400 players, 28 ms.` },
+        { id: "server", label: "Server", status: "ok", detail: settings.serverCode ? `${settings.serverName} is online, ${players()}/400 players, 28 ms.` : "No server pinned yet. Add yours in FiveM." },
         { id: "pure", label: "Pure mode", status: "warn", detail: "The server is pure mode 1, and 2 mods are on. They won't load; switch to your Clean set." },
         { id: "cache", label: "FiveM cache", status: "fix", detail: "7.4 GB of server downloads. Clearing them can fix loading issues (Undo for 24 h)." },
         { id: "power", label: "Power plan", status: plans.find((p) => p.active)?.name === "Balanced" ? "fix" : "ok", detail: "On Balanced. Will switch to High performance and switch back after." },
@@ -384,6 +416,7 @@ export function createHubMock(): HubApi {
         running: false,
         gameRunning: false,
         serverCode: settings.serverCode,
+        servers: structuredClone(settings.servers),
         server: settings.serverCode ? server() : null,
         serverError: null,
         restartSchedule: [360, 1080],
@@ -404,12 +437,33 @@ export function createHubMock(): HubApi {
       await wait(400);
       return server();
     },
-    async fivemSetServer(input) {
+    async fivemLookup(input) {
       await wait(700);
-      const code = input.trim().split("/").pop() ?? "";
-      if (!/^[a-z0-9]{4,12}$/i.test(code)) throw new Error("That doesn't look like a cfx.re join link. It looks like cfx.re/join/abc123.");
-      settings.serverCode = code.toLowerCase();
+      const ref = parseServer(input);
+      if (!ref) throw new Error("That doesn't look like a server. Paste its cfx.re/join link, the code (like abc123) or its IP:port.");
+      return { ...server(), code: ref, name: sampleName(ref), endpoint: "203.0.113.9:30120" };
+    },
+    async fivemSetServer(input) {
+      const found = await this.fivemLookup(input);
+      settings.serverCode = found.code;
+      settings.serverName = found.name;
+      if (!settings.servers.some((x) => x.id === found.code)) settings.servers.push({ id: found.code, name: found.name });
       return server();
+    },
+    async fivemPin(id) {
+      await wait(300);
+      const saved = settings.servers.find((x) => x.id === id);
+      if (saved) {
+        settings.serverCode = saved.id;
+        settings.serverName = saved.name;
+      }
+    },
+    async fivemForget(id) {
+      settings.servers = settings.servers.filter((x) => x.id !== id);
+      if (settings.serverCode === id) {
+        settings.serverCode = settings.servers[0]?.id ?? null;
+        settings.serverName = settings.servers[0]?.name ?? null;
+      }
     },
     async fivemJoin() {
       await wait(200);
@@ -566,7 +620,7 @@ export function createHubMock(): HubApi {
     },
     async pings() {
       await wait(150);
-      const targets: T.Target[] = [{ name: settings.serverName ?? "Metro Networks", address: "203.0.113.9:30120" }, ...settings.pingTargets];
+      const targets: T.Target[] = [...(settings.serverCode ? [{ name: settings.serverName ?? "Your server", address: "203.0.113.9:30120" }] : []), ...settings.pingTargets];
       return targets.map((target, i) => {
         if (!pingSets.has(target.address)) pingSets.set(target.address, pingHistory([28, 9, 14][i] ?? 20));
         const history = pingSets.get(target.address)!;

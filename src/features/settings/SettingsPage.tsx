@@ -6,6 +6,7 @@ import { toast } from "../../components/toasts";
 import { useApp, type ThemeId } from "../../app/appStore";
 import { hub } from "../hub/api";
 import type { Alerts, HubSettings } from "../hub/types";
+import { CrosshairSettings, DesktopSettings } from "./OverlaySettings";
 
 const THEMES: Array<{ id: ThemeId; name: string; blurb: string; swatch: [string, string, string] }> = [
   { id: "ice", name: "Ice", blurb: "Cool cyan on deep navy. The default.", swatch: ["#080B10", "#22D3EE", "#7C8CFF"] },
@@ -84,6 +85,16 @@ export function SettingsPage() {
       </section>
 
       <section className="flex flex-col gap-3">
+        <h2 className="label-caps">Crosshair and overlay</h2>
+        <CrosshairSettings />
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="label-caps">Desktop</h2>
+        <DesktopSettings />
+      </section>
+
+      <section className="flex flex-col gap-3">
         <h2 className="label-caps">Alerts</h2>
         <Card className="max-w-[1000px] gap-3">
           {ALERTS.map((a) => (
@@ -155,6 +166,7 @@ export function SettingsPage() {
             ["Ctrl 1 to 8", "Jump to a section"],
             ["Ctrl ,", "Settings"],
             ["Ctrl B", "Compact sidebar"],
+            ["Ctrl Shift X", "Crosshair on/off (works inside games)"],
           ].map(([keys, what]) => (
             <div key={keys} className="flex items-center gap-3">
               <kbd className="w-[110px] font-mono text-xs text-acc">{keys}</kbd>

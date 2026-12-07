@@ -173,7 +173,7 @@ export function AudioPage() {
     } catch (e) {
       setAppsError(errorText(e));
     }
-  }, 400);
+  }, 500);
 
   const saveSettings = async (s: HubSettings) => {
     settings.set(s);

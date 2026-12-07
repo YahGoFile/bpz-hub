@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { ArrowUpCircle, Copy, Dices, EyeOff, Flag, PackagePlus, Wand2, Gauge, HardDrive, History, Palette, Play, Rocket, Route, Search, Sparkles, Stethoscope, Trash2, Wrench, type LucideIcon } from "lucide-react";
+import { Crosshair as CrosshairIcon, ArrowUpCircle, Copy, Dices, EyeOff, Flag, PackagePlus, Wand2, Gauge, HardDrive, History, Palette, Play, Rocket, Route, Search, Sparkles, Stethoscope, Trash2, Wrench, type LucideIcon } from "lucide-react";
 import { cleanFivemCache, joinServer } from "../features/fivem/fivemActions";
 import { useSpaceFinder } from "../features/space-finder/store";
 import { useApp, type ThemeId } from "./appStore";
@@ -43,6 +43,8 @@ export function commandList(): Command[] {
     { group: "Actions", title: "Speed test", hint: "Download, upload and ping", icon: Gauge, run: page("network") },
     { group: "Actions", title: "Lag finder", hint: "Where your ping comes from", icon: Route, run: page("network") },
     { group: "Actions", title: "Pick a game for me", hint: "Suggests what to play tonight", icon: Dices, run: page("games") },
+    { group: "Actions", title: app.crosshair.enabled ? "Crosshair off" : "Crosshair on", hint: "Your own crosshair over the game (Ctrl+Shift+X)", icon: CrosshairIcon, run: () => app.setCrosshair({ enabled: !app.crosshair.enabled }) },
+    { group: "Actions", title: "Design my crosshair", hint: "Style, colour, size and the stats corner", icon: CrosshairIcon, run: page("settings") },
     { group: "Actions", title: "Install an app", hint: "Search any app, or install a bundle", icon: PackagePlus, run: page("apps") },
     { group: "Actions", title: "Update all apps", hint: "See which apps have updates and update them", icon: ArrowUpCircle, run: page("apps") },
     { group: "Actions", title: "Windows tweaks", hint: "Game Mode, mouse acceleration, GPU scheduling…", icon: Wand2, run: () => { app.go("optimize"); app.setOptimizeTab("tweaks"); } },

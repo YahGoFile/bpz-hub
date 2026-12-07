@@ -12,15 +12,10 @@ use tauri::Manager;
 pub fn run() {
     tauri::Builder::default()
         // A second start just brings the open window to the front.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
-        }))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| hub::shell::show_main(app)))
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(space_finder::SpaceFinderState::default())
         .manage(system::SystemState::default())
         .setup(|app| {
@@ -29,11 +24,35 @@ pub fn run() {
             app.manage(hub::HubState::new(paths.data.clone()));
             app.manage(paths);
             hub::watcher::start(app.handle().clone());
+            // The tray is a Windows feature (on Linux it needs extra system
+            // libraries and panics without them). No tray = the close button really closes.
+            #[cfg(windows)]
+            if let Err(e) = hub::shell::tray(app.handle()) {
+                eprintln!("tray icon unavailable: {e}");
+            }
+            hub::shell::hotkeys(app.handle());
+            // Started with Windows: stay in the tray. Otherwise show the window.
+            let minimized = std::env::args().any(|a| a == hub::shell::MINIMIZED_FLAG);
+            if !minimized {
+                hub::shell::show_main(app.handle());
+            }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" && hub::shell::close_to_tray(window.app_handle()) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             system::sys_snapshot,
             hub::hub_settings,
+            hub::shell::app_autostart,
+            hub::shell::app_set_autostart,
+            hub::shell::overlay_show,
+            hub::shell::app_quit,
             hub::apps::apps_catalog,
             hub::apps::apps_search,
             hub::apps::apps_installed,
@@ -68,6 +87,9 @@ pub fn run() {
             hub::fivem::fivem_overview,
             hub::fivem::fivem_refresh,
             hub::fivem::fivem_set_server,
+            hub::fivem::fivem_lookup,
+            hub::fivem::fivem_pin,
+            hub::fivem::fivem_forget_server,
             hub::fivem::fivem_join,
             hub::fivem::fivem_launch,
             hub::fivem::fivem_mods,

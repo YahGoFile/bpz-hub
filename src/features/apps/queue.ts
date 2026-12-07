@@ -55,6 +55,7 @@ function update(key: string, patch: Partial<Job>) {
 async function work() {
   if (running) return;
   running = true;
+  const finished: Job[] = [];
   try {
     for (;;) {
       const next = useQueue.getState().jobs.find((j) => j.status === "queued");
@@ -63,15 +64,16 @@ async function work() {
       try {
         const message = await hub.runApp(next.action, next.id, (p) => update(next.key, p.percent >= 0 ? { percent: p.percent } : { line: p.line }));
         update(next.key, { status: "done", percent: 100, message });
+        finished.push(next);
       } catch (e) {
         update(next.key, { status: "error", message: errorText(e) });
-        toast({ tone: "bad", title: `${next.name} didn't ${next.action === "uninstall" ? "uninstall" : "install"}`, body: errorText(e) });
+        toast({ tone: "bad", title: `${next.name} didn't ${next.action === "uninstall" ? "uninstall" : next.action === "upgrade" ? "update" : "install"}`, body: errorText(e) });
       }
       useQueue.setState((s) => ({ version: s.version + 1 }));
     }
-    const jobs = useQueue.getState().jobs;
-    const ok = jobs.filter((j) => j.status === "done").length;
-    if (ok > 0) toast({ tone: "good", title: ok === 1 ? `${jobs.find((j) => j.status === "done")?.name} ${verb(jobs.find((j) => j.status === "done")!.action, true).toLowerCase()}` : `${ok} apps done` });
+    // One message for this batch only.
+    if (finished.length === 1) toast({ tone: "good", title: `${finished[0]!.name} ${verb(finished[0]!.action, true).toLowerCase()}` });
+    else if (finished.length > 1) toast({ tone: "good", title: `${finished.length} apps done` });
   } finally {
     running = false;
   }

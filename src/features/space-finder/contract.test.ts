@@ -15,7 +15,7 @@ const camel = (snake: string) => snake.replace(/_([a-z])/g, (_, c: string) => c.
 /** Rust command name -> argument names the frontend must send. */
 function rustCommands(): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  const re = /#\[tauri::command\]\s*pub (?:async )?fn (sf_\w+)\(([^)]*)\)/g;
+  const re = /#\[tauri::command(?:\(async\))?\]\s*pub (?:async )?fn (sf_\w+)\(([^)]*)\)/g;
   for (const match of commandsSource.matchAll(re)) {
     const params = (match[2] ?? "")
       .split(/,(?![^<]*>)/)
@@ -75,7 +75,7 @@ describe("Shell ↔ Rust", () => {
 
   it("status bar command exists and is registered", () => {
     expect(systemUi).toContain('call<SystemSnapshot>("sys_snapshot")');
-    expect(systemRs).toMatch(/#\[tauri::command\]\s*pub fn sys_snapshot\(/);
+    expect(systemRs).toMatch(/#\[tauri::command(?:\(async\))?\]\s*pub fn sys_snapshot\(/);
     expect(libSource).toContain("system::sys_snapshot,");
   });
 

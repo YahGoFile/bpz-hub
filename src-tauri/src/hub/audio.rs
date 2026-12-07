@@ -1,9 +1,8 @@
-use super::{blocking, HubResult, HubState};
+use super::{blocking, HubResult};
 use bpz_core::audio::{self, mic, smart_mix, Device};
 use bpz_core::process;
 use serde::Serialize;
 use std::path::Path;
-use tauri::State;
 
 #[tauri::command]
 pub async fn audio_devices() -> HubResult<Vec<Device>> {
@@ -38,12 +37,20 @@ pub async fn audio_apps(app: tauri::AppHandle) -> HubResult<Vec<AppAudio>> {
         let state = super::state(&app);
         let config = state.settings().smart_mix;
         let sessions = audio::sessions()?;
-        let mut sys = sysinfo::System::new();
-        let procs = process::list(&mut sys);
+        let names = {
+            let mut cache = state.proc_names.lock().map_err(|_| bpz_core::HubError::msg("Busy"))?;
+            let now = bpz_core::now_secs();
+            let missing = sessions.iter().any(|s| !cache.1.contains_key(&s.pid));
+            if now - cache.0 >= 5 || missing {
+                cache.1 = process::list(&mut sysinfo::System::new()).into_iter().map(|p| (p.pid, p.name)).collect();
+                cache.0 = now;
+            }
+            cache.1.clone()
+        };
         Ok(sessions
             .into_iter()
             .map(|s| {
-                let name = procs.iter().find(|p| p.pid == s.pid).map(|p| p.name.clone()).unwrap_or_else(|| format!("App {}", s.pid));
+                let name = names.get(&s.pid).cloned().unwrap_or_else(|| format!("App {}", s.pid));
                 let group = smart_mix::group_of(&config, &name).and_then(|g| config.groups.get(g)).map(|g| g.name.clone());
                 AppAudio { pid: s.pid, name, volume: s.volume, muted: s.muted, peak: s.peak, group }
             })
@@ -79,9 +86,8 @@ pub async fn audio_mic_apply(mic_name: String, remove: bool) -> HubResult<()> {
     blocking(move || crate::admin_helper::run_apo_elevated(&mic_name, remove)).await
 }
 
-#[tauri::command]
-pub fn audio_open(target: String, state: State<'_, HubState>) -> HubResult<()> {
-    let _ = state;
+#[tauri::command(async)]
+pub fn audio_open(target: String) -> HubResult<()> {
     let allowed = match target.as_str() {
         "sound-settings" => "ms-settings:sound",
         "apo-download" => "https://sourceforge.net/projects/equalizerapo/",

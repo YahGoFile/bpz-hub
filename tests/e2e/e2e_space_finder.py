@@ -7,6 +7,8 @@ TEMP and USERPROFILE at it.
 """
 import os
 import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sys
 import time
 from selenium import webdriver
 from selenium.webdriver.common.action_chains import ActionChains
@@ -97,8 +99,44 @@ try:
     check("Preview with sample data" not in body_text(), "running on the real backend")
     shot("home")
     ctrl("3")
-    wait_text("Pin your server", 15)
+    wait_text("Add your server", 15)
     check("cfx.re/join" in body_text().lower(), "Ctrl 3 opens FiveM, asking for the server link")
+
+    print("0b. Any FiveM server: real names, switching between saved servers")
+    import fake_fivem
+    fake_fivem.start(30121, "Sunset City RP", ["Kez", "Jonno", "Maz"], 128, pure=2)
+    fake_fivem.start(30122, "Harbour Heights", ["Robbo"], 64)
+    box = driver.find_element(By.CSS_SELECTOR, "input[aria-label='Server link, code or IP']")
+    box.send_keys("connect 127.0.0.1:30121")
+    wait_text("Found: Sunset City RP", 20)
+    check("3/128 players" in body_text(), "lookup shows the live player count before adding")
+    click_button("Add server")
+    wait_text("JOIN", 20)
+    text = body_text()
+    check("Sunset City RP" in text and "Metro" not in text, "the card shows the server's own name")
+    check("128" in text, "max players come from the server")
+    check("blocks client mods" in text, "pure mode 2 warning comes from the server's settings")
+    click_button("Add another server")
+    box = driver.find_element(By.CSS_SELECTOR, "input[aria-label='Server link, code or IP']")
+    box.send_keys("127.0.0.1:30122")
+    wait_text("Found: Harbour Heights", 20)
+    click_button("Add server")
+    wait_text("JOIN", 20)
+    time.sleep(1)
+    check("Harbour Heights" in body_text(), "adding a second server shows its name")
+    radios = driver.find_elements(By.CSS_SELECTOR, "[role=radiogroup][aria-label='Saved servers'] [role=radio]")
+    check(len(radios) == 2, "both servers are saved as switches")
+    [r for r in radios if r.text.strip() == "Sunset City RP"][0].click()
+    WebDriverWait(driver, 20, 0.5).until(lambda d: "blocks client mods" in body_text())
+    check("Sunset City RP" in body_text(), "switching back shows the first server again")
+    box_bad = None
+    click_button("Add another server")
+    box = driver.find_element(By.CSS_SELECTOR, "input[aria-label='Server link, code or IP']")
+    box.send_keys("not a server!")
+    wait_text("doesn't look like a server", 15)
+    check(True, "nonsense input gets a plain explanation")
+    click_button("Cancel")
+    shot("fivem-servers")
     # Every section opens on the real backend without crashing (Windows-only parts show a clear message here on Linux).
     for key, title in [("2", "Games"), ("4", "PC Stats"), ("5", "Network"), ("6", "Audio"), ("8", "Apps")]:
         ctrl(key)

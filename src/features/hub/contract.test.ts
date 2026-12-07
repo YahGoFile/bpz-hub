@@ -13,7 +13,7 @@ const camel = (snake: string) => snake.replace(/_([a-z])/g, (_, c: string) => c.
 
 function rustCommands(): Map<string, string[]> {
   const out = new Map<string, string[]>();
-  const re = /#\[tauri::command\]\s*pub (?:async )?fn (\w+)\(([^)]*)\)/g;
+  const re = /#\[tauri::command(?:\(async\))?\]\s*pub (?:async )?fn (\w+)\(([^)]*)\)/g;
   for (const m of rustSource.matchAll(re)) {
     const params = (m[2] ?? "")
       .split(/,(?![^<]*>)/)
@@ -37,6 +37,18 @@ function uiCalls(): Map<string, string[]> {
   }
   return out;
 }
+
+describe("clean-ups the UI asks for exist", () => {
+  const rules = JSON.parse(readFileSync(resolve(root, "crates/storage/rules/cleanup_rules.json"), "utf8")) as { rules: { id: string }[] };
+  const ids = new Set(rules.rules.map((r) => r.id));
+  const uiFiles = ["src/features/fivem/fivemActions.ts", "src/features/fivem/CrashTab.tsx"].map((f) => readFileSync(resolve(root, f), "utf8")).join("\n");
+
+  it("every rule id used by FiveM buttons is a real rule", () => {
+    const used = [...uiFiles.matchAll(/"(fivem-[a-z-]+)"/g)].map((m) => m[1]!);
+    expect(used.length).toBeGreaterThan(2);
+    for (const id of used) expect(ids.has(id), `${id} isn't in cleanup_rules.json`).toBe(true);
+  });
+});
 
 describe("hub UI ↔ Rust contract", () => {
   const rust = rustCommands();

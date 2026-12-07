@@ -12,14 +12,31 @@ interface Saved {
   /** Home cards in Ray's order. */
   homeOrder: string[];
   streamMode: boolean;
+  crosshair: Crosshair;
 }
+
+export interface Crosshair {
+  enabled: boolean;
+  style: "cross" | "dot" | "circle" | "t";
+  color: string;
+  size: number;
+  thickness: number;
+  gap: number;
+  outline: boolean;
+  /** Small corner readout: GPU temp, CPU, ping. */
+  stats: boolean;
+  statsCorner: "top-left" | "top-right" | "bottom-left" | "bottom-right";
+}
+
+export const DEFAULT_CROSSHAIR: Crosshair = { enabled: false, style: "cross", color: "#22d3ee", size: 10, thickness: 2, gap: 4, outline: true, stats: false, statsCorner: "top-right" };
 
 export const THEME_IDS: ThemeId[] = ["ice", "redline", "mono", "vibrant", "toxic", "ember", "violet"];
 export const HOME_CARDS = ["server", "race", "pc", "network", "drives", "actions", "week"];
 
-const KEY = "bpz-hub-settings";
+export const SETTINGS_KEY = "bpz-hub-settings";
+const KEY = SETTINGS_KEY;
 
-function load(): Saved {
+export function load(): Saved {
   try {
     const raw = window.localStorage.getItem(KEY);
     if (raw) {
@@ -31,12 +48,13 @@ function load(): Saved {
         accent: typeof parsed.accent === "string" && /^#[0-9a-f]{6}$/i.test(parsed.accent) ? parsed.accent : null,
         homeOrder: [...order, ...HOME_CARDS.filter((c) => !order.includes(c))],
         streamMode: parsed.streamMode === true,
+        crosshair: { ...DEFAULT_CROSSHAIR, ...(typeof parsed.crosshair === "object" && parsed.crosshair ? parsed.crosshair : {}) },
       };
     }
   } catch {
     // Storage unavailable: use defaults.
   }
-  return { theme: "ice", collapsed: false, accent: null, homeOrder: HOME_CARDS, streamMode: false };
+  return { theme: "ice", collapsed: false, accent: null, homeOrder: HOME_CARDS, streamMode: false, crosshair: DEFAULT_CROSSHAIR };
 }
 
 function save(saved: Saved) {
@@ -55,6 +73,7 @@ interface AppState extends Saved {
   /** Stream mode: hides addresses, player names and the crew on screen. */
   streamMode: boolean;
   setStreamMode: (on: boolean) => void;
+  setCrosshair: (change: Partial<Crosshair>) => void;
   setRace: (open: boolean) => void;
   go: (route: RouteId) => void;
   setOptimizeTab: (tab: OptimizeTab) => void;
@@ -74,6 +93,11 @@ export const useApp = create<AppState>((set, get) => ({
   paletteOpen: false,
   raceOpen: false,
   streamMode: initial.streamMode,
+  crosshair: initial.crosshair,
+  setCrosshair: (change) => {
+    set({ crosshair: { ...get().crosshair, ...change } });
+    persist();
+  },
   setStreamMode: (streamMode) => {
     set({ streamMode });
     persist();
@@ -103,8 +127,8 @@ export const useApp = create<AppState>((set, get) => ({
 }));
 
 function persist() {
-  const { theme, collapsed, accent, homeOrder, streamMode } = useApp.getState();
-  save({ theme, collapsed, accent, homeOrder, streamMode });
+  const { theme, collapsed, accent, homeOrder, streamMode, crosshair } = useApp.getState();
+  save({ theme, collapsed, accent, homeOrder, streamMode, crosshair });
 }
 
 /** Black or white text on the accent, whichever reads better. */

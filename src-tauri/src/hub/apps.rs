@@ -85,7 +85,7 @@ pub async fn apps_run(action: String, id: String, on_progress: Channel<Progress>
 }
 
 /// Runs an installer file Ray picked (.exe / .msi), the same as double-clicking it.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn apps_install_file(path: PathBuf) -> HubResult<()> {
     let lower = path.to_string_lossy().to_ascii_lowercase();
     if !(lower.ends_with(".exe") || lower.ends_with(".msi") || lower.ends_with(".msix") || lower.ends_with(".appx")) || !path.is_file() {

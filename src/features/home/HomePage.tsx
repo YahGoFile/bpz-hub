@@ -8,7 +8,8 @@ import { api } from "../space-finder/api";
 import { useSpaceFinder } from "../space-finder/store";
 import type { DriveInfo } from "../space-finder/types";
 import { hub, utcOffset } from "../hub/api";
-import type { FivemOverview, StatsSnapshot, TargetStatus } from "../hub/types";
+import type { FivemOverview, TargetStatus } from "../hub/types";
+import { useSystemSnapshot } from "../../app/system";
 import { RaceReady } from "../fivem/RaceReady";
 import { cleanFivemCache, joinServer } from "../fivem/fivemActions";
 
@@ -23,7 +24,7 @@ export function HomePage() {
   const [drives, setDrives] = useState<DriveInfo[] | null>(null);
   const [binBytes, setBinBytes] = useState<number | null>(null);
   const [fivem, setFivem] = useState<FivemOverview | null>(null);
-  const [stats, setStats] = useState<StatsSnapshot | null>(null);
+  const stats = useSystemSnapshot();
   const [pings, setPings] = useState<TargetStatus[] | null>(null);
   const [race, setRace] = useState(false);
   const [dragging, setDragging] = useState<string | null>(null);
@@ -33,7 +34,6 @@ export function HomePage() {
     api.recycleList().then((bin) => setBinBytes(bin.summary.bytes)).catch(() => setBinBytes(null));
   }, []);
   usePoll(async () => setFivem(await hub.fivem(utcOffset())), 20_000);
-  usePoll(async () => setStats(await hub.stats()), 3000);
   usePoll(async () => setPings(await hub.pings()), 30_000);
 
   const openSpace = (tab: Parameters<ReturnType<typeof useSpaceFinder.getState>["setTab"]>[0]) => {
@@ -57,9 +57,9 @@ export function HomePage() {
             <Skeleton className="h-20 rounded-md" />
           ) : !fivem.serverCode ? (
             <>
-              <p className="text-[13px] text-mute">Pin Metro Networks to see players, ping and restarts here.</p>
+              <p className="text-[13px] text-mute">Add your FiveM server to see players, ping and restarts here.</p>
               <Button look="primary" className="self-start" onClick={() => go("fivem")}>
-                Pin your server
+                Add your server
               </Button>
             </>
           ) : (
@@ -110,11 +110,11 @@ export function HomePage() {
                 </div>
                 <div>
                   <small className="text-xs text-mute">GPU</small>
-                  <BigNumber value={stats.gpu ? String(Math.round(stats.gpu.usage)) : "–"} unit="%" size="s" />
+                  <BigNumber value={stats.gpu !== null ? String(Math.round(stats.gpu)) : "–"} unit="%" size="s" />
                 </div>
                 <div>
                   <small className="text-xs text-mute">GPU temp</small>
-                  <BigNumber value={stats.gpu?.temp ? String(Math.round(stats.gpu.temp)) : "–"} unit="°C" size="s" />
+                  <BigNumber value={stats.gpuTemp ? String(Math.round(stats.gpuTemp)) : "–"} unit="°C" size="s" />
                 </div>
                 <div>
                   <small className="text-xs text-mute">RAM</small>
@@ -198,7 +198,7 @@ export function HomePage() {
       node: (
         <Card className="h-full gap-3">
           <div className="flex items-center gap-2">
-            <span className="label-caps flex-1">Your Metro week</span>
+            <span className="label-caps flex-1">Your FiveM week</span>
             {fivem && fivem.week.streak > 1 && <Chip tone="accent">{fivem.week.streak} days</Chip>}
           </div>
           {fivem ? (

@@ -1,0 +1,19 @@
+[package]
+name = "wain-setup"
+description = "Wain Hub's own installer: a branded setup window around the app installer"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["custom-protocol"] }
+serde.workspace = true
+serde_json.workspace = true
+sysinfo.workspace = true
+bpz-core = { path = "../crates/hub" }
+
+[dev-dependencies]
+tempfile.workspace = true

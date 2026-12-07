@@ -22,6 +22,7 @@ struct Memory {
     last_temp_alert: i64,
     last_spike_alert: HashMap<String, i64>,
     next_server_poll: i64,
+    last_break_nudge: i64,
 }
 
 pub fn start(app: AppHandle) {
@@ -38,6 +39,7 @@ pub fn start(app: AppHandle) {
                     let procs = process::list(&mut sys);
                     games(&main, &state, &mut memory, &procs);
                     fivem_sessions(&main, &state, &mut memory, &procs);
+                    break_reminder(&main, &state, &mut memory);
                 }
                 if now_secs() >= memory.next_server_poll {
                     server(&main, &state, &mut memory);
@@ -194,8 +196,8 @@ fn server(app: &AppHandle, state: &HubState, memory: &mut Memory) {
             }
             let game_open = process::list(&mut sysinfo::System::new()).iter().any(|p| fivem::is_game_process(&p.name));
             if settings.auto_join && !game_open {
-                if let Some(code) = &settings.server_code {
-                    let _ = process::open(&format!("fivem://connect/cfx.re/join/{code}"));
+                if let Ok(url) = super::fivem::connect_url(state) {
+                    let _ = process::open(&url);
                 }
             }
         }
@@ -207,6 +209,23 @@ fn server(app: &AppHandle, state: &HubState, memory: &mut Memory) {
         }
     }
     memory.next_server_poll = now + if online { 30 } else { 5 };
+}
+
+/// "You've been playing 2 hours": once per interval while a game keeps running.
+fn break_reminder(app: &AppHandle, state: &HubState, memory: &mut Memory) {
+    let mins = state.settings().break_reminder_mins as i64;
+    let started = memory.fivem_started.into_iter().chain(memory.games_running.values().copied()).min();
+    let (Some(start), true) = (started, mins > 0) else {
+        memory.last_break_nudge = 0;
+        return;
+    };
+    let now = now_secs();
+    let since = if memory.last_break_nudge > start { memory.last_break_nudge } else { start };
+    if now - since >= mins * 60 {
+        memory.last_break_nudge = now;
+        let played = (now - start) / 60;
+        notify(app, "break", "info", format!("You've been playing {} h {} min", played / 60, played % 60), Some("Good moment to stretch, drink some water and rest your eyes.".into()));
+    }
 }
 
 /// Weekly clean, only when nothing's being played and the CPU is quiet.
