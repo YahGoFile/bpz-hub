@@ -40,6 +40,13 @@ jobs:
           npm test 2>&1 | tee -a ci.log
           npm run typecheck 2>&1 | tee -a ci.log
 
+      # The app embeds the built front end, so it must exist before Rust compiles.
+      - name: Build the front end
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee -a ci.log
+
       - name: Rust tests (on real Windows)
         shell: bash
         run: |
