@@ -1,7 +1,11 @@
 // The overlay window: a click-through, see-through layer over games.
 // Settings come from the main window through localStorage (same app origin).
 import { useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { CrosshairSvg } from "./Crosshair";
+import { overlayLook } from "./crosshairs";
+import { hub } from "../features/hub/api";
+import { isTauri } from "../lib/tauri";
 import { SETTINGS_KEY, load } from "./appStore";
 import { useSystemSnapshot } from "./system";
 
@@ -11,6 +15,23 @@ const CORNER: Record<string, string> = {
   "bottom-left": "bottom-4 left-4",
   "bottom-right": "bottom-4 right-4",
 };
+
+/** Which games are open, from the background watcher. */
+function useRunningGames(): string[] {
+  const [running, setRunning] = useState<string[]>([]);
+  useEffect(() => {
+    if (!isTauri()) return;
+    let stop: (() => void) | undefined;
+    let gone = false;
+    void hub.gamesRunning().then((r) => !gone && setRunning(r)).catch(() => undefined);
+    void listen<string[]>("games-running", (e) => setRunning(e.payload)).then((u) => (gone ? u() : (stop = u)));
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, []);
+  return running;
+}
 
 function useClock(on: boolean): string {
   const fmt = () => new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
@@ -54,8 +75,11 @@ export function Overlay() {
     return () => window.removeEventListener("storage", onStorage);
   }, []);
   const c = saved.crosshair;
+  const running = useRunningGames();
+  const look = overlayLook(c, saved.crosshairPresets, running);
+  const shownName = look?.name ?? "";
 
-  // Flash the name for a moment when the hotkey switches crosshairs.
+  // Flash the name for a moment when the crosshair switches (hotkey or game).
   const [flash, setFlash] = useState<string | null>(null);
   const first = useRef(true);
   useEffect(() => {
@@ -63,17 +87,17 @@ export function Overlay() {
       first.current = false;
       return;
     }
-    if (!c.name || !c.enabled) return;
-    setFlash(c.name);
+    if (!shownName) return;
+    setFlash(shownName);
     const t = window.setTimeout(() => setFlash(null), 1200);
     return () => window.clearTimeout(t);
-  }, [c.name, c.enabled]);
+  }, [shownName]);
 
   return (
     <div className="pointer-events-none fixed inset-0 select-none">
-      {c.enabled && (
+      {look && (
         <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-          <CrosshairSvg c={c} />
+          <CrosshairSvg c={look} />
         </div>
       )}
       {flash && (

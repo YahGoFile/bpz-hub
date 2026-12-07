@@ -91,6 +91,14 @@ export interface HubApi {
   autostart(): Promise<{ enabled: boolean }>;
   setAutostart(enabled: boolean): Promise<void>;
   quit(): Promise<void>;
+  /** Game ids running now ("fivem" for FiveM). */
+  gamesRunning(): Promise<string[]>;
+  /** Save everything to one file; `window` is this window's own settings. */
+  backup(path: string, window: string): Promise<void>;
+  /** Restore a backup; returns the window's settings to save. */
+  restore(path: string): Promise<string>;
+  slotWatch(on: boolean): Promise<boolean>;
+  slotWatching(): Promise<boolean>;
 
   startupApps(): Promise<T.StartupApp[]>;
   setStartup(id: string, enabled: boolean): Promise<void>;
@@ -187,6 +195,11 @@ const tauriHub: HubApi = {
   autostart: () => call("app_autostart"),
   setAutostart: (enabled) => call("app_set_autostart", { enabled }),
   quit: () => call("app_quit"),
+  gamesRunning: () => call("games_running"),
+  backup: (path, window) => call("app_backup", { path, window }),
+  restore: (path) => call("app_restore", { path }),
+  slotWatch: (on) => call("fivem_slot_watch", { on }),
+  slotWatching: () => call("fivem_slot_watching"),
 
   startupApps: () => call("opt_startup_list"),
   setStartup: (id, enabled) => call("opt_startup_set", { id, enabled }),

@@ -149,3 +149,72 @@ pub fn overlay_show(visible: bool, app: AppHandle) -> HubResult<()> {
 pub fn app_quit(app: AppHandle) {
     app.exit(0);
 }
+
+/// Game ids running now ("fivem" for FiveM). The overlay asks once, then
+/// listens for "games-running".
+#[tauri::command]
+pub fn games_running(state: tauri::State<'_, HubState>) -> Vec<String> {
+    state.running.lock().map(|r| r.clone()).unwrap_or_default()
+}
+
+/// One file with everything: hub settings (servers, alerts, profiles...) and
+/// the window's own settings (theme, crosshairs...).
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Backup {
+    app: String,
+    version: u32,
+    made_at: i64,
+    hub: super::HubSettings,
+    /// The window's settings, as saved in its storage.
+    window: String,
+}
+
+const BACKUP_APP: &str = "Wain Hub";
+
+#[tauri::command(async)]
+pub fn app_backup(path: String, window: String, app: AppHandle) -> HubResult<()> {
+    let state = super::state(&app);
+    let backup = Backup { app: BACKUP_APP.into(), version: 1, made_at: bpz_core::now_secs(), hub: state.settings(), window };
+    let text = serde_json::to_string_pretty(&backup).map_err(|e| HubError::msg(e.to_string()))?;
+    std::fs::write(&path, text).map_err(|e| HubError::msg(format!("Couldn't save the backup: {e}")))
+}
+
+/// Restores the hub settings and hands the window's settings back to the
+/// window (it saves them and reloads).
+#[tauri::command(async)]
+pub fn app_restore(path: String, app: AppHandle) -> HubResult<String> {
+    let text = std::fs::read_to_string(&path).map_err(|e| HubError::msg(format!("Couldn't open that file: {e}")))?;
+    let backup = read_backup(&text)?;
+    super::state(&app).save_settings(backup.hub)?;
+    Ok(backup.window)
+}
+
+fn read_backup(text: &str) -> HubResult<Backup> {
+    let backup: Backup = serde_json::from_str(text).map_err(|_| HubError::msg("That isn't a Wain Hub backup."))?;
+    if backup.app != BACKUP_APP {
+        return Err(HubError::msg("That isn't a Wain Hub backup."));
+    }
+    if serde_json::from_str::<serde_json::Value>(&backup.window).map(|v| !v.is_object()).unwrap_or(true) {
+        return Err(HubError::msg("That backup is damaged."));
+    }
+    Ok(backup)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn backups_round_trip_and_junk_is_refused() {
+        let b = Backup { app: BACKUP_APP.into(), version: 1, made_at: 1, hub: Default::default(), window: "{\"theme\":\"ice\"}".into() };
+        let text = serde_json::to_string(&b).unwrap();
+        assert_eq!(read_backup(&text).unwrap().window, "{\"theme\":\"ice\"}");
+        assert!(read_backup("{}").is_err());
+        assert!(read_backup("not json").is_err());
+        let other = text.replace(BACKUP_APP, "Other App");
+        assert!(read_backup(&other).is_err());
+        let damaged = serde_json::to_string(&Backup { window: "oops".into(), ..b }).unwrap();
+        assert!(read_backup(&damaged).is_err());
+    }
+}

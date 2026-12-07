@@ -105,6 +105,11 @@ pub fn newly_joined(before: &[String], now: &[String]) -> Vec<String> {
     now.iter().filter(|n| !before.contains(n)).cloned().collect()
 }
 
+/// Is there room to join? (Unknown max = can't tell, so no.)
+pub fn slot_open(online: bool, players: u32, max_players: u32) -> bool {
+    online && max_players > 0 && players < max_players
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
@@ -245,6 +250,14 @@ pub fn badges(sessions: &[Session], comebacks: &[i64], days_since_crash: Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn spots_a_free_slot() {
+        assert!(slot_open(true, 127, 128));
+        assert!(!slot_open(true, 128, 128));
+        assert!(!slot_open(false, 10, 128));
+        assert!(!slot_open(true, 0, 0));
+    }
 
     #[test]
     fn heatmap_finds_busy_and_quiet_hours() {

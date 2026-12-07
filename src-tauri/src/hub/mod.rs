@@ -154,6 +154,10 @@ pub struct HubState {
     pub trace_running: AtomicBool,
     /// pid -> program name, refreshed every 5 s (the Audio page asks twice a second).
     pub proc_names: Mutex<(i64, HashMap<u32, String>)>,
+    /// Ids of games running now ("fivem" for FiveM), for the overlay.
+    pub running: Mutex<Vec<String>>,
+    /// "Tell me when there's a slot": on until a slot opens or it's turned off.
+    pub slot_watch: AtomicBool,
 }
 
 impl HubState {
@@ -181,6 +185,8 @@ impl HubState {
             installed_cache: Mutex::new(None),
             trace_running: AtomicBool::new(false),
             proc_names: Mutex::new((0, HashMap::new())),
+            running: Mutex::new(Vec::new()),
+            slot_watch: AtomicBool::new(false),
         }
     }
 

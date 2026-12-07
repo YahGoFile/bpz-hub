@@ -25,7 +25,7 @@ Update the vault: decisions in `Projects/BPZ Hub/Decisions.md`, fixed bugs in `P
 - `cargo test --workspace` and `npm test` (unit tests)
 - `npm run typecheck`
 - `cargo check -p bpz-storage --features win-typecheck` type-checks the Windows-only code from a Mac/Linux.
-- Real-app e2e (Linux): `python3 tests/e2e/make_fixture.py <new dir>`, then run `tests/e2e/e2e_space_finder.py` under tauri-driver with BPZ_E2E, LOCALAPPDATA, TEMP, USERPROFILE pointing into that dir.
+- Real-app e2e (Linux): `npx tauri build --debug --no-bundle`, `python3 tests/e2e/make_fixture.py <dir>`, then export DISPLAY (Xvfb), BPZ_E2E=<dir>, LOCALAPPDATA=<dir>/local, TEMP=<dir>/temp, USERPROFILE=<dir>/home **before** starting tauri-driver (the app inherits its env), clear `~/.local/share/com.bpz.hub` (saved servers from an earlier run break step 0b), and run `tests/e2e/e2e_space_finder.py target/debug/bpz-hub`.
 - UI changes: click through in `npm run dev`, then the built EXE on the PC.
 
 ## Rules learned

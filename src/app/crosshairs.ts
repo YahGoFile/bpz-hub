@@ -26,6 +26,10 @@ export interface Crosshair extends CrosshairLook {
   statsCorner: "top-left" | "top-right" | "bottom-left" | "bottom-right";
   /** Show the time in the corner readout. */
   statsClock: boolean;
+  /** Hide the crosshair unless a game (or FiveM) is running. */
+  onlyInGame: boolean;
+  /** Game id ("fivem" for FiveM) to the name of a preset it switches to. */
+  perGame: Record<string, string>;
 }
 
 export interface CrosshairPreset {
@@ -42,6 +46,8 @@ export const DEFAULT_CROSSHAIR: Crosshair = {
   stats: false,
   statsCorner: "top-right",
   statsClock: false,
+  onlyInGame: false,
+  perGame: {},
 };
 
 export const BUILT_IN: CrosshairPreset[] = [
@@ -83,7 +89,39 @@ export function cleanCrosshair(raw: unknown): Crosshair {
     stats: r.stats === true,
     statsCorner: corners.includes(r.statsCorner as Crosshair["statsCorner"]) ? (r.statsCorner as Crosshair["statsCorner"]) : "top-right",
     statsClock: r.statsClock === true,
+    onlyInGame: r.onlyInGame === true,
+    perGame: cleanPerGame(r.perGame),
   };
+}
+
+function cleanPerGame(raw: unknown): Record<string, string> {
+  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [game, name] of Object.entries(raw).slice(0, 200)) {
+    if (typeof name === "string" && name && game.length <= 200) out[game] = name.slice(0, 32);
+  }
+  return out;
+}
+
+/** Finds a preset by name: yours first, then the ready-made ones. */
+export function findPreset(name: string, mine: CrosshairPreset[]): CrosshairPreset | undefined {
+  return mine.find((p) => p.name === name) ?? BUILT_IN.find((p) => p.name === name);
+}
+
+/**
+ * What the overlay draws right now: nothing when the crosshair is off (or
+ * "only in game" and no game is open), a game's own crosshair when one is
+ * set for a running game, otherwise the current one.
+ */
+export function overlayLook(c: Crosshair, mine: CrosshairPreset[], running: string[]): (CrosshairLook & { name: string }) | null {
+  if (!c.enabled) return null;
+  if (c.onlyInGame && running.length === 0) return null;
+  for (const game of running) {
+    const name = c.perGame[game];
+    const preset = name ? findPreset(name, mine) : undefined;
+    if (preset) return { ...preset.look, name: preset.name };
+  }
+  return { ...cleanLook(c), name: c.name };
 }
 
 export function cleanPresets(raw: unknown): CrosshairPreset[] {

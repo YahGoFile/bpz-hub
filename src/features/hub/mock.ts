@@ -200,6 +200,7 @@ export function createHubMock(): HubApi {
     { id: "file-extensions", name: "Show file extensions", blurb: "Shows .exe, .zip and so on, so a fake \"photo.jpg.exe\" is easy to spot.", category: "Windows", admin: false, restart: false, impact: "Safer", on: true, canUndo: false },
   ];
   let autostartOn = false;
+  let slotWatchOn = false;
   let dnsCurrent = { servers: ["192.168.1.1"], manual: false };
   let backups: T.ModBackup[] = [{ id: `mods-${now() - DAY * 4}`, created: now() - DAY * 4, size: 3.6 * GB, items: 6 }];
 
@@ -334,6 +335,23 @@ export function createHubMock(): HubApi {
       autostartOn = enabled;
     },
     async quit() {},
+    async gamesRunning() {
+      return [];
+    },
+    async backup() {
+      await wait(300);
+    },
+    async restore() {
+      await wait(300);
+      return window.localStorage.getItem("bpz-hub-settings") ?? "{}";
+    },
+    async slotWatch(on) {
+      slotWatchOn = on;
+      return on;
+    },
+    async slotWatching() {
+      return slotWatchOn;
+    },
     async settings() {
       await wait(80);
       return structuredClone(settings);

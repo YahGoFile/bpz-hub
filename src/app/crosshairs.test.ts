@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BUILT_IN as ALL, DEFAULT_CROSSHAIR, cleanCrosshair, cleanPresets, nextPreset, readShareCode, shareCode } from "./crosshairs";
+import { BUILT_IN as ALL, DEFAULT_CROSSHAIR, cleanCrosshair, cleanPresets, nextPreset, overlayLook, readShareCode, shareCode } from "./crosshairs";
 
 const BUILT_IN = ALL as [(typeof ALL)[number], (typeof ALL)[number], (typeof ALL)[number], ...(typeof ALL)];
 
@@ -36,6 +36,19 @@ describe("crosshairs", () => {
       { name: "My crosshair", look: expect.objectContaining({ style: "dot" }) },
     ]);
     expect(cleanPresets("bad")).toEqual([]);
+  });
+
+  it("picks what the overlay draws", () => {
+    const on = { ...DEFAULT_CROSSHAIR, enabled: true };
+    const mine = [{ name: "FiveM one", look: BUILT_IN[1].look }];
+    expect(overlayLook({ ...on, enabled: false }, mine, ["fivem"])).toBeNull();
+    expect(overlayLook({ ...on, onlyInGame: true }, mine, [])).toBeNull();
+    expect(overlayLook({ ...on, onlyInGame: true }, mine, ["steam:1"])?.name).toBe("Classic");
+    const perGame = { ...on, perGame: { fivem: "FiveM one", "steam:1": "Sniper", "steam:2": "Deleted" } };
+    expect(overlayLook(perGame, mine, ["fivem"])).toMatchObject({ name: "FiveM one", style: "dot" });
+    expect(overlayLook(perGame, mine, ["steam:1"])).toMatchObject({ name: "Sniper", style: "circle" });
+    expect(overlayLook(perGame, mine, ["steam:2"])?.name).toBe("Classic");
+    expect(cleanCrosshair({ perGame: { a: "X", b: 5, c: "" } }).perGame).toEqual({ a: "X" });
   });
 
   it("cycles your own presets, or the ready-made ones", () => {

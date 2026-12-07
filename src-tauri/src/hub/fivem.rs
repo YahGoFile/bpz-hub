@@ -189,6 +189,18 @@ pub async fn fivem_pin(id: String, app: AppHandle) -> HubResult<()> {
     .await
 }
 
+/// "Tell me when there's a slot" on a full server. Turns itself off once one opens.
+#[tauri::command]
+pub fn fivem_slot_watch(on: bool, state: State<'_, HubState>) -> bool {
+    state.slot_watch.store(on, std::sync::atomic::Ordering::Relaxed);
+    on
+}
+
+#[tauri::command]
+pub fn fivem_slot_watching(state: State<'_, HubState>) -> bool {
+    state.slot_watch.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 #[tauri::command(async)]
 pub fn fivem_forget_server(id: String, app: tauri::AppHandle) -> HubResult<()> {
     let state = crate::hub::state(&app);

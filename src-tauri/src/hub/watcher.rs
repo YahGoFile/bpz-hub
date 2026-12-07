@@ -8,8 +8,9 @@ use bpz_core::games::{GameSession, PlayLog};
 use bpz_core::net::ping;
 use bpz_core::{fivem, json_store, now_secs, process};
 use std::collections::{HashMap, VecDeque};
+use std::sync::atomic::Ordering;
 use std::time::Duration;
-use tauri::AppHandle;
+use tauri::{AppHandle, Emitter};
 
 const TICK: Duration = Duration::from_secs(2);
 
@@ -39,6 +40,7 @@ pub fn start(app: AppHandle) {
                     let procs = process::list(&mut sys);
                     games(&main, &state, &mut memory, &procs);
                     fivem_sessions(&main, &state, &mut memory, &procs);
+                    publish_running(&main, &state, &memory);
                     break_reminder(&main, &state, &mut memory);
                 }
                 if now_secs() >= memory.next_server_poll {
@@ -165,6 +167,21 @@ fn fivem_sessions(app: &AppHandle, state: &HubState, memory: &mut Memory, procs:
     }
 }
 
+/// Tells the overlay which games are open (only when that changes).
+fn publish_running(app: &AppHandle, state: &HubState, memory: &Memory) {
+    let mut now: Vec<String> = memory.games_running.keys().cloned().collect();
+    if memory.fivem_started.is_some() {
+        now.push("fivem".into());
+    }
+    now.sort();
+    let Ok(mut running) = state.running.lock() else { return };
+    if *running != now {
+        *running = now.clone();
+        drop(running);
+        let _ = app.emit("games-running", now);
+    }
+}
+
 fn server(app: &AppHandle, state: &HubState, memory: &mut Memory) {
     let settings = state.settings();
     let now = now_secs();
@@ -175,8 +192,8 @@ fn server(app: &AppHandle, state: &HubState, memory: &mut Memory) {
     let before_crew = state.server.lock().map(|s| s.crew_online.clone()).unwrap_or_default();
     let result = super::fivem::refresh(state);
     let Ok(mut live) = state.server.lock() else { return };
-    let (online, players) = match &result {
-        Ok(s) => (s.online, s.players),
+    let (online, players, max_players) = match &result {
+        Ok(s) => (s.online, s.players, s.max_players),
         Err(_) => {
             // The list itself was unreachable: try again soon, record nothing.
             memory.next_server_poll = now + 30;
@@ -208,7 +225,19 @@ fn server(app: &AppHandle, state: &HubState, memory: &mut Memory) {
             notify(app, "crew", "good", format!("{joined} just joined {name}"), None);
         }
     }
-    memory.next_server_poll = now + if online { 30 } else { 5 };
+    let watching = state.slot_watch.load(Ordering::Relaxed);
+    if watching && watch::slot_open(online, players, max_players) {
+        state.slot_watch.store(false, Ordering::Relaxed);
+        notify(app, "slot", "good", format!("A slot just opened on {name}"), Some(format!("{players}/{max_players} players. Get in quick!")));
+        let game_open = process::list(&mut sysinfo::System::new()).iter().any(|p| fivem::is_game_process(&p.name));
+        if settings.auto_join && !game_open {
+            if let Ok(url) = super::fivem::connect_url(state) {
+                let _ = process::open(&url);
+            }
+        }
+    }
+    // Faster checks while it's down or while waiting for a slot.
+    memory.next_server_poll = now + if !online { 5 } else if state.slot_watch.load(Ordering::Relaxed) { 10 } else { 30 };
 }
 
 /// "You've been playing 2 hours": once per interval while a game keeps running.

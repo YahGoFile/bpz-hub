@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Clock, Flag, Link2, Play, RefreshCw, Rocket, Sparkles, UserPlus, Users, Wrench, X } from "lucide-react";
+import { BellOff, BellRing, Clock, Flag, Link2, Play, RefreshCw, Rocket, Sparkles, UserPlus, Users, Wrench, X } from "lucide-react";
 import { BigNumber, Button, Card, Chip, Dialog, Skeleton } from "../../components/ui";
 import { Bars, LoadError, Sparkline, Toggle, countdown, errorText, usePoll, useLoad } from "../../components/kit";
 import { toast } from "../../components/toasts";
@@ -119,6 +119,22 @@ export function ServerTab() {
     change(s);
     await hub.saveSettings(s);
     await overview.reload();
+  };
+
+  const [slotWatch, setSlotWatch] = useState(false);
+  useEffect(() => {
+    void hub.slotWatching().then(setSlotWatch).catch(() => undefined);
+  }, []);
+  // The watcher turns it off itself once a slot opens; keep the button in step.
+  usePoll(async () => setSlotWatch(await hub.slotWatching()), 5_000);
+  const toggleSlot = async () => {
+    try {
+      const on = await hub.slotWatch(!slotWatch);
+      setSlotWatch(on);
+      if (on) toast({ tone: "info", title: "Waiting for a slot", body: "Keep Wain Hub open (the tray is fine)." });
+    } catch (e) {
+      toast({ tone: "bad", title: "Couldn't start watching", body: errorText(e) });
+    }
   };
 
   const startFix = async () => setFix(await hub.fixPlan());
@@ -245,7 +261,17 @@ export function ServerTab() {
                 <Button look="onHighlight" icon={<Flag size={16} />} onClick={() => setRace(true)}>
                   Get race-ready
                 </Button>
+                {(s.maxPlayers > 0 && s.players >= s.maxPlayers) || slotWatch ? (
+                  <Button look="onHighlight" icon={slotWatch ? <BellOff size={16} /> : <BellRing size={16} />} onClick={() => void toggleSlot()}>
+                    {slotWatch ? "Stop waiting for a slot" : "Tell me when there's a slot"}
+                  </Button>
+                ) : null}
               </div>
+              {slotWatch && (
+                <p className="text-[13px] text-hi-mute">
+                  Watching every 10 seconds. {data.autoJoin ? "Auto-join is on, so FiveM opens and joins you the moment a slot frees up." : "You'll get a heads-up the moment a slot frees up."}
+                </p>
+              )}
             </>
           ) : (
             <div className="flex flex-col gap-3">

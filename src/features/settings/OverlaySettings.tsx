@@ -1,9 +1,11 @@
 import { useState } from "react";
-import { Copy, Crosshair as CrosshairIcon, MonitorSmartphone, Save, Share2, X } from "lucide-react";
+import { open as openDialog, save as saveDialog } from "@tauri-apps/plugin-dialog";
+import { Copy, Crosshair as CrosshairIcon, Download, Gamepad2, MonitorSmartphone, Save, Share2, Upload, X } from "lucide-react";
+import { isTauri } from "../../lib/tauri";
 import { Card } from "../../components/ui";
 import { Toggle, errorText, useLoad } from "../../components/kit";
 import { toast } from "../../components/toasts";
-import { useApp, type Crosshair, type CrosshairPreset } from "../../app/appStore";
+import { SETTINGS_KEY, useApp, type Crosshair, type CrosshairPreset } from "../../app/appStore";
 import { CrosshairSvg } from "../../app/Crosshair";
 import { BUILT_IN, readShareCode, sameLook, shareCode } from "../../app/crosshairs";
 import { hub } from "../hub/api";
@@ -88,6 +90,53 @@ function Presets() {
           <Save size={14} /> Save this crosshair
         </button>
       </form>
+    </div>
+  );
+}
+
+function WhenItShows() {
+  const { crosshair: c, crosshairPresets: mine, setCrosshair } = useApp();
+  const games = useLoad(() => hub.games());
+  const list = [{ id: "fivem", name: "FiveM" }, ...(games.data ?? []).filter((g) => g.id !== "fivem").map((g) => ({ id: g.id, name: g.name }))];
+  const names = [...mine.map((p) => p.name), ...BUILT_IN.map((p) => p.name).filter((n) => !mine.some((p) => p.name === n))];
+  const pick = (game: string, name: string) => {
+    const perGame = { ...c.perGame };
+    if (name) perGame[game] = name;
+    else delete perGame[game];
+    setCrosshair({ perGame });
+  };
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-4">
+      <div className="flex items-center gap-3">
+        <Gamepad2 size={18} className="text-acc" />
+        <div className="flex-1">
+          <b className="block font-medium">Only while a game is running</b>
+          <small className="text-xs text-mute">Hides the crosshair on your desktop and in other apps, and brings it back when a game opens.</small>
+        </div>
+        <Toggle on={c.onlyInGame} onChange={(onlyInGame) => setCrosshair({ onlyInGame })} label="Only while a game is running" />
+      </div>
+      <details className="group rounded-lg border border-line">
+        <summary className="flex cursor-pointer items-center gap-2 px-3 py-2.5 text-[13px]">
+          <span className="flex-1 font-medium">A different crosshair for each game</span>
+          <small className="text-xs text-mute">{Object.keys(c.perGame).length || "None"} set</small>
+        </summary>
+        <div className="flex max-h-[280px] flex-col gap-1.5 overflow-auto scroll-thin border-t border-line p-3">
+          {list.map((g) => (
+            <label key={g.id} className="flex items-center gap-3 text-[13px]">
+              <span className="flex-1 truncate">{g.name}</span>
+              <select value={c.perGame[g.id] ?? ""} onChange={(e) => pick(g.id, e.target.value)} aria-label={`Crosshair for ${g.name}`} className="h-8 w-[180px] rounded-md border border-line bg-card px-2 text-[13px]">
+                <option value="">Same as always</option>
+                {names.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          {games.state === "loading" && <small className="text-xs text-mute">Finding your games…</small>}
+        </div>
+      </details>
     </div>
   );
 }
@@ -200,6 +249,7 @@ export function CrosshairSettings() {
         </div>
       </div>
       <Presets />
+      <WhenItShows />
       <Share />
       <div className="flex items-center gap-3 border-t border-line pt-4">
         <MonitorSmartphone size={18} className="text-acc" />
@@ -220,6 +270,51 @@ export function CrosshairSettings() {
         <Toggle on={c.statsClock} onChange={(statsClock) => setCrosshair({ statsClock })} label="Show the time" />
       </label>
     </Card>
+  );
+}
+
+function BackupRow() {
+  const [busy, setBusy] = useState(false);
+  const run = async (job: () => Promise<void>) => {
+    setBusy(true);
+    try {
+      await job();
+    } catch (e) {
+      toast({ tone: "bad", title: "That didn't work", body: errorText(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const backup = () =>
+    run(async () => {
+      const day = new Date().toISOString().slice(0, 10);
+      const path = isTauri() ? await saveDialog({ defaultPath: `Wain Hub backup ${day}.json`, filters: [{ name: "Wain Hub backup", extensions: ["json"] }] }) : "preview.json";
+      if (!path) return;
+      await hub.backup(path, window.localStorage.getItem(SETTINGS_KEY) ?? "{}");
+      toast({ tone: "good", title: "Backup saved", body: "Servers, crosshairs, themes, alerts and game profiles are all in it." });
+    });
+  const restore = () =>
+    run(async () => {
+      const picked = isTauri() ? await openDialog({ multiple: false, filters: [{ name: "Wain Hub backup", extensions: ["json"] }] }) : "preview.json";
+      if (typeof picked !== "string") return;
+      const local = await hub.restore(picked);
+      window.localStorage.setItem(SETTINGS_KEY, local);
+      toast({ tone: "good", title: "Restored", body: "Reloading with your settings…" });
+      window.setTimeout(() => window.location.reload(), 900);
+    });
+  return (
+    <div className="flex items-center gap-4">
+      <span className="flex-1">
+        <b className="block font-medium">Backup and restore</b>
+        <small className="text-xs text-mute">One file with all your settings. Handy for a new PC or a fresh Windows install.</small>
+      </span>
+      <button type="button" disabled={busy} onClick={() => void backup()} className="flex h-9 items-center gap-1.5 rounded-md bg-raised px-3 text-[13px] hover:text-acc disabled:opacity-50">
+        <Download size={14} /> Back up
+      </button>
+      <button type="button" disabled={busy} onClick={() => void restore()} className="flex h-9 items-center gap-1.5 rounded-md bg-raised px-3 text-[13px] hover:text-acc disabled:opacity-50">
+        <Upload size={14} /> Restore
+      </button>
+    </div>
   );
 }
 
@@ -273,6 +368,7 @@ export function DesktopSettings() {
           <option value={180}>Every 3 hours</option>
         </select>
       </div>
+      <BackupRow />
     </Card>
   );
 }
