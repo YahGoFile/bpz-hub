@@ -8,6 +8,23 @@
   const win = T ? T.window.getCurrentWindow() : null;
   let exePath = "";
 
+  // In the real setup: no right-click menu, dev tools keys or reload.
+  if (T) {
+    window.addEventListener("contextmenu", (e) => e.preventDefault());
+    window.addEventListener(
+      "keydown",
+      (e) => {
+        const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+        const mod = e.ctrlKey || e.metaKey;
+        if (k === "F5" || k === "F12" || (mod && e.shiftKey && "ijc".includes(k)) || (mod && "rup".includes(k))) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      },
+      true,
+    );
+  }
+
   // Preview answers (browser only).
   async function preview(cmd, args) {
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -3,6 +3,9 @@ import { createRoot } from "react-dom/client";
 import "./styles/index.css";
 import { App } from "./App";
 import { Overlay } from "./app/Overlay";
+import { lockdown } from "./app/lockdown";
+
+if (import.meta.env.PROD) lockdown();
 
 const root = document.getElementById("root");
 if (root) {
