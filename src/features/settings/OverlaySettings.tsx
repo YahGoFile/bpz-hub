@@ -1,9 +1,11 @@
-import { Crosshair as CrosshairIcon, MonitorSmartphone } from "lucide-react";
+import { useState } from "react";
+import { Copy, Crosshair as CrosshairIcon, MonitorSmartphone, Save, Share2, X } from "lucide-react";
 import { Card } from "../../components/ui";
 import { Toggle, errorText, useLoad } from "../../components/kit";
 import { toast } from "../../components/toasts";
-import { useApp, type Crosshair } from "../../app/appStore";
+import { useApp, type Crosshair, type CrosshairPreset } from "../../app/appStore";
 import { CrosshairSvg } from "../../app/Crosshair";
+import { BUILT_IN, readShareCode, sameLook, shareCode } from "../../app/crosshairs";
 import { hub } from "../hub/api";
 import type { HubSettings } from "../hub/types";
 
@@ -12,8 +14,134 @@ const STYLES: Array<{ id: Crosshair["style"]; label: string }> = [
   { id: "t", label: "T" },
   { id: "dot", label: "Dot" },
   { id: "circle", label: "Circle" },
+  { id: "x", label: "X" },
+  { id: "chevron", label: "Chevron" },
+  { id: "square", label: "Box" },
 ];
 const COLORS = ["#22d3ee", "#3ddc84", "#ffffff", "#ff3ea5", "#ffd60a", "#ff4d5e"];
+const CHECKER = { background: "repeating-linear-gradient(45deg, #2b3440, #2b3440 12px, #3a4654 12px, #3a4654 24px)" };
+
+function Tile({ preset, active, onUse, onDelete }: { preset: CrosshairPreset; active: boolean; onUse: () => void; onDelete?: () => void }) {
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={onUse}
+        aria-pressed={active}
+        title={preset.name}
+        className={`flex w-[92px] flex-col items-center gap-1.5 rounded-lg border p-2 text-[11px] ${active ? "border-acc text-ink" : "border-line text-mute hover:text-ink"}`}
+      >
+        <span className="grid h-[52px] w-full place-items-center overflow-hidden rounded-md" style={CHECKER}>
+          <CrosshairSvg c={preset.look} />
+        </span>
+        <span className="w-full truncate text-center">{preset.name}</span>
+      </button>
+      {onDelete && (
+        <button type="button" onClick={onDelete} aria-label={`Delete ${preset.name}`} className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full border border-line bg-card text-mute hover:text-bad">
+          <X size={11} />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Presets() {
+  const { crosshair: c, crosshairPresets: mine, applyCrosshair, saveCrosshair, deleteCrosshair } = useApp();
+  const [name, setName] = useState("");
+  const isActive = (p: CrosshairPreset) => p.name === c.name && sameLook(p.look, c);
+  const save = () => {
+    const n = name.trim() || c.name || `My crosshair ${mine.length + 1}`;
+    saveCrosshair(n);
+    setName("");
+    toast({ tone: "good", title: `Saved "${n}"`, body: "Ctrl+Alt+X flips between your saved crosshairs in game." });
+  };
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-4">
+      <b className="text-[13px] font-medium">Ready-made</b>
+      <div className="flex flex-wrap gap-2">
+        {BUILT_IN.map((p) => (
+          <Tile key={p.name} preset={p} active={isActive(p)} onUse={() => applyCrosshair(p.name, p.look)} />
+        ))}
+      </div>
+      <div className="flex items-center gap-3">
+        <b className="text-[13px] font-medium">My crosshairs</b>
+        <small className="text-xs text-mute">Ctrl+Alt+X flips through these in game.</small>
+      </div>
+      {mine.length > 0 ? (
+        <div className="flex flex-wrap gap-2.5">
+          {mine.map((p) => (
+            <Tile key={p.name} preset={p} active={isActive(p)} onUse={() => applyCrosshair(p.name, p.look)} onDelete={() => deleteCrosshair(p.name)} />
+          ))}
+        </div>
+      ) : (
+        <small className="text-xs text-mute">None saved yet. Tweak one above and save it.</small>
+      )}
+      <form
+        className="flex items-center gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={32} placeholder={c.name || "Name it"} aria-label="Crosshair name" className="h-9 w-[220px] rounded-md border border-line bg-card px-3 text-[13px]" />
+        <button type="submit" className="flex h-9 items-center gap-1.5 rounded-md bg-acc px-3 text-[13px] font-medium text-on">
+          <Save size={14} /> Save this crosshair
+        </button>
+      </form>
+    </div>
+  );
+}
+
+function Share() {
+  const { crosshair: c, applyCrosshair } = useApp();
+  const code = shareCode(c);
+  const [paste, setPaste] = useState("");
+  const look = paste.trim() ? readShareCode(paste) : null;
+  const copy = () =>
+    void navigator.clipboard
+      .writeText(code)
+      .then(() => toast({ tone: "good", title: "Code copied", body: "Send it to a mate. They paste it here to get the same crosshair." }))
+      .catch(() => toast({ tone: "bad", title: "Couldn't copy", body: "Select the code and copy it yourself." }));
+  return (
+    <div className="flex flex-col gap-3 border-t border-line pt-4">
+      <div className="flex items-center gap-3">
+        <Share2 size={18} className="text-acc" />
+        <div className="flex-1">
+          <b className="block font-medium">Share code</b>
+          <small className="text-xs text-mute">Swap crosshairs with mates in one line of text.</small>
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <code className="h-9 select-all rounded-md border border-line bg-raised px-3 font-mono text-[13px] leading-9">{code}</code>
+        <button type="button" onClick={copy} className="flex h-9 items-center gap-1.5 rounded-md bg-raised px-3 text-[13px] hover:text-acc">
+          <Copy size={14} /> Copy
+        </button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <input value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="Paste a WAIN- code" aria-label="Paste a share code" className="h-9 w-[300px] rounded-md border border-line bg-card px-3 font-mono text-[13px]" />
+        {look && (
+          <span className="grid size-9 place-items-center overflow-hidden rounded-md" style={CHECKER}>
+            <CrosshairSvg c={look} scale={0.7} />
+          </span>
+        )}
+        <button
+          type="button"
+          disabled={!look}
+          onClick={() => {
+            if (!look) return;
+            applyCrosshair("Shared", look);
+            setPaste("");
+            toast({ tone: "good", title: "Got it", body: "Save it to keep it in My crosshairs." });
+          }}
+          className="h-9 rounded-md bg-acc px-3 text-[13px] font-medium text-on disabled:opacity-40"
+        >
+          Use it
+        </button>
+        {paste.trim() && !look && <small className="text-xs text-bad">That isn't a Wain Hub crosshair code.</small>}
+      </div>
+    </div>
+  );
+}
 
 function Range({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
   return (
@@ -33,13 +161,14 @@ export function CrosshairSettings() {
         <CrosshairIcon size={18} className="text-acc" />
         <div className="flex-1">
           <b className="block font-medium">Crosshair</b>
-          <small className="text-xs text-mute">Drawn on top of games in windowed or borderless mode (not exclusive fullscreen). Ctrl+Shift+X switches it from inside a game.</small>
+          <small className="text-xs text-mute">Drawn on top of games in windowed or borderless mode (not exclusive fullscreen). In game: Ctrl+Shift+X on/off, Ctrl+Alt+X next saved crosshair.</small>
         </div>
         <Toggle on={c.enabled} onChange={(enabled) => setCrosshair({ enabled })} label="Crosshair" />
       </div>
       <div className="grid grid-cols-1 gap-5 md:grid-cols-[200px_1fr]">
-        <div className="grid h-[200px] place-items-center rounded-lg border border-line" style={{ background: "repeating-linear-gradient(45deg, #2b3440, #2b3440 12px, #3a4654 12px, #3a4654 24px)" }} aria-label="Crosshair preview">
+        <div className="relative grid h-[200px] place-items-center rounded-lg border border-line" style={CHECKER} aria-label="Crosshair preview">
           <CrosshairSvg c={c} scale={1.6} />
+          <span className="absolute bottom-2 left-2 rounded bg-black/55 px-1.5 py-0.5 text-[11px] text-white">{c.name || "Custom"}</span>
         </div>
         <div className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center gap-2" role="radiogroup" aria-label="Crosshair style">
@@ -57,12 +186,21 @@ export function CrosshairSettings() {
           <Range label="Size" value={c.size} min={2} max={30} onChange={(size) => setCrosshair({ size })} />
           <Range label="Thickness" value={c.thickness} min={1} max={8} onChange={(thickness) => setCrosshair({ thickness })} />
           <Range label="Gap" value={c.gap} min={0} max={20} onChange={(gap) => setCrosshair({ gap })} />
-          <label className="flex items-center gap-3 text-[13px]">
-            <span className="w-[80px] text-mute">Outline</span>
-            <Toggle on={c.outline} onChange={(outline) => setCrosshair({ outline })} label="Outline" />
-          </label>
+          <Range label="Opacity" value={c.opacity} min={20} max={100} onChange={(opacity) => setCrosshair({ opacity })} />
+          <div className="flex flex-wrap items-center gap-6 text-[13px]">
+            <label className="flex items-center gap-3">
+              <span className="w-[80px] text-mute">Outline</span>
+              <Toggle on={c.outline} onChange={(outline) => setCrosshair({ outline })} label="Outline" />
+            </label>
+            <label className="flex items-center gap-3">
+              <span className="text-mute">Centre dot</span>
+              <Toggle on={c.centerDot} onChange={(centerDot) => setCrosshair({ centerDot })} label="Centre dot" />
+            </label>
+          </div>
         </div>
       </div>
+      <Presets />
+      <Share />
       <div className="flex items-center gap-3 border-t border-line pt-4">
         <MonitorSmartphone size={18} className="text-acc" />
         <div className="flex-1">
@@ -77,6 +215,10 @@ export function CrosshairSettings() {
         </select>
         <Toggle on={c.stats} onChange={(stats) => setCrosshair({ stats })} label="Stats in the corner" />
       </div>
+      <label className="flex items-center gap-3 pl-[30px] text-[13px]">
+        <span className="flex-1 text-mute">Show the time in the corner too</span>
+        <Toggle on={c.statsClock} onChange={(statsClock) => setCrosshair({ statsClock })} label="Show the time" />
+      </label>
     </Card>
   );
 }

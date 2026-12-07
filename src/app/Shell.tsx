@@ -95,7 +95,7 @@ export function Shell() {
     let gone = false;
     const keep = (u: () => void) => (gone ? u() : stops.push(u));
     if (isTauri()) {
-      // Tray menu and the Ctrl+Shift+X hotkey.
+      // Tray menu and the Ctrl+Shift+X / Ctrl+Alt+X hotkeys.
       void listen<string>("tray-action", (e) => {
         const app = useApp.getState();
         if (e.payload === "join") void joinServer();
@@ -105,6 +105,10 @@ export function Shell() {
           const on = !app.crosshair.enabled;
           app.setCrosshair({ enabled: on });
           toast({ tone: "info", title: on ? "Crosshair on" : "Crosshair off", body: "Ctrl+Shift+X switches it from inside games." });
+        } else if (e.payload === "crosshair-next") {
+          // The overlay flashes the name, so no toast over the game.
+          app.cycleCrosshair();
+          if (!useApp.getState().crosshair.enabled) app.setCrosshair({ enabled: true });
         }
       }).then(keep);
       void listen<HubEvent>("hub-event", (e) => toast({ tone: e.payload.tone, title: e.payload.title, ...(e.payload.body ? { body: e.payload.body } : {}) })).then(keep);

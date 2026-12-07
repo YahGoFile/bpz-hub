@@ -31,11 +31,12 @@ pub fn tray(app: &AppHandle) -> tauri::Result<()> {
     let join = MenuItem::with_id(app, "join", "Join my server", true, None::<&str>)?;
     let race = MenuItem::with_id(app, "race", "Get race-ready", true, None::<&str>)?;
     let crosshair = MenuItem::with_id(app, "crosshair", "Crosshair on/off   Ctrl+Shift+X", true, None::<&str>)?;
+    let next = MenuItem::with_id(app, "crosshair-next", "Next crosshair   Ctrl+Alt+X", true, None::<&str>)?;
     let stream = MenuItem::with_id(app, "stream", "Stream mode on/off", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Wain Hub", true, None::<&str>)?;
     let sep = PredefinedMenuItem::separator(app)?;
     let sep2 = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &sep, &join, &race, &crosshair, &stream, &sep2, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &sep, &join, &race, &crosshair, &next, &stream, &sep2, &quit])?;
     let mut builder = TrayIconBuilder::with_id("main").tooltip("Wain Hub").menu(&menu).show_menu_on_left_click(false);
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
@@ -59,14 +60,20 @@ pub fn tray(app: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Ctrl+Shift+X toggles the crosshair from inside games.
+/// In-game hotkeys: Ctrl+Shift+X turns the crosshair on/off,
+/// Ctrl+Alt+X switches to the next saved crosshair.
 pub fn hotkeys(app: &AppHandle) {
-    let crosshair = Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyX);
-    let _ = app.global_shortcut().on_shortcut(crosshair, |app, _shortcut, event| {
-        if event.state() == ShortcutState::Pressed {
-            action(app, "crosshair");
-        }
-    });
+    let keys = [
+        (Shortcut::new(Some(Modifiers::CONTROL | Modifiers::SHIFT), Code::KeyX), "crosshair"),
+        (Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyX), "crosshair-next"),
+    ];
+    for (key, what) in keys {
+        let _ = app.global_shortcut().on_shortcut(key, move |app, _shortcut, event| {
+            if event.state() == ShortcutState::Pressed {
+                action(app, what);
+            }
+        });
+    }
 }
 
 /// Should the close button hide to the tray instead of quitting?
