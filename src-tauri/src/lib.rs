@@ -94,6 +94,7 @@ pub fn run() {
             hub::fivem::fivem_pin,
             hub::fivem::fivem_forget_server,
             hub::fivem::fivem_slot_watch,
+            hub::fivem::fivem_gta_keep,
             hub::fivem::fivem_slot_watching,
             hub::fivem::fivem_join,
             hub::fivem::fivem_launch,

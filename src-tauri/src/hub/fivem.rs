@@ -371,39 +371,114 @@ pub async fn fivem_fix_close() -> HubResult<usize> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct GtaOverview {
-    pub settings_path: Option<PathBuf>,
+    /// Settings files found (FiveM's own copy and GTA's).
+    pub files: Vec<gta::SettingsFile>,
     pub current: Option<String>,
     pub presets: Vec<gta::Preset>,
     pub has_backup: bool,
     pub game_running: bool,
+    /// Preset Wain Hub keeps in place, if any.
+    pub keep: Option<String>,
+    /// Preset waiting for the game to close, if any.
+    pub pending: Option<String>,
+}
+
+fn game_running() -> bool {
+    process::list(&mut sysinfo::System::new()).iter().any(|p| core_fivem::is_game_process(&p.name))
+}
+
+pub fn gta_backups(state: &HubState) -> PathBuf {
+    state.file("gta-backups")
 }
 
 #[tauri::command(async)]
 pub fn fivem_gta(app: tauri::AppHandle) -> GtaOverview {
     let state = crate::hub::state(&app);
-    let path = gta::settings_path();
-    let procs = process::list(&mut sysinfo::System::new());
+    let files = gta::settings_files();
     GtaOverview {
-        current: path.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|x| gta::detect(&x).map(String::from)),
-        settings_path: path,
+        current: gta::detect_all(&files).map(String::from),
+        has_backup: gta::has_backup(&files, &gta_backups(&state)),
+        files,
         presets: gta::PRESETS.to_vec(),
-        has_backup: std::fs::read_dir(state.file("gta-backups")).map(|mut d| d.next().is_some()).unwrap_or(false),
-        game_running: procs.iter().any(|p| core_fivem::is_game_process(&p.name)),
+        game_running: game_running(),
+        keep: state.settings().gta_keep,
+        pending: state.gta_pending.lock().ok().and_then(|p| p.clone()),
     }
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GtaApplied {
+    /// Settings changed across all files (0 when queued).
+    pub changed: usize,
+    /// How many files were written (FiveM's and GTA's).
+    pub files: usize,
+    /// The game was open: applied as soon as it closes instead (GTA
+    /// rewrites its settings on exit, so writing now would be lost).
+    pub queued: bool,
+}
+
+fn check_preset(id: &str) -> HubResult<()> {
+    if gta::PRESETS.iter().any(|p| p.id == id) {
+        Ok(())
+    } else {
+        Err(HubError::msg("Unknown preset."))
+    }
+}
+
+/// Keep a preset in place (None = stop). Applies it now if the game is closed.
 #[tauri::command(async)]
-pub fn fivem_gta_apply(preset: String, app: tauri::AppHandle) -> HubResult<usize> {
+pub fn fivem_gta_keep(preset: Option<String>, app: tauri::AppHandle) -> HubResult<()> {
     let state = crate::hub::state(&app);
-    let path = gta::settings_path().ok_or_else(|| HubError::msg("Couldn't find GTA's settings.xml. Start GTA once so it creates it."))?;
-    gta::apply(&path, &state.file("gta-backups"), &preset).map(|(_, changed)| changed)
+    if let Some(id) = &preset {
+        check_preset(id)?;
+    }
+    let mut settings = state.settings();
+    settings.gta_keep = preset.clone();
+    state.save_settings(settings)?;
+    if let Some(id) = preset {
+        if game_running() {
+            if let Ok(mut p) = state.gta_pending.lock() {
+                *p = Some(id);
+            }
+        } else {
+            gta::keep_all(&gta::settings_files(), &gta_backups(&state), &id)?;
+        }
+    }
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn fivem_gta_apply(preset: String, app: tauri::AppHandle) -> HubResult<GtaApplied> {
+    let state = crate::hub::state(&app);
+    check_preset(&preset)?;
+    let files = gta::settings_files();
+    if files.is_empty() {
+        return Err(HubError::msg("Couldn't find GTA's or FiveM's graphics settings. Start FiveM once so it creates them."));
+    }
+    if game_running() {
+        if let Ok(mut p) = state.gta_pending.lock() {
+            *p = Some(preset);
+        }
+        return Ok(GtaApplied { changed: 0, files: files.len(), queued: true });
+    }
+    let changed = gta::apply_all(&files, &gta_backups(&state), &preset)?;
+    if let Ok(mut p) = state.gta_pending.lock() {
+        *p = None;
+    }
+    Ok(GtaApplied { changed, files: files.len(), queued: false })
 }
 
 #[tauri::command(async)]
 pub fn fivem_gta_restore(app: tauri::AppHandle) -> HubResult<()> {
     let state = crate::hub::state(&app);
-    let path = gta::settings_path().ok_or_else(|| HubError::msg("Couldn't find GTA's settings.xml."))?;
-    gta::restore_latest(&path, &state.file("gta-backups")).map(|_| ())
+    if game_running() {
+        return Err(HubError::msg("Close FiveM or GTA first. It rewrites its settings when it closes."));
+    }
+    if let Ok(mut p) = state.gta_pending.lock() {
+        *p = None;
+    }
+    gta::restore_all(&gta::settings_files(), &gta_backups(&state)).map(|_| ())
 }
 
 #[tauri::command]

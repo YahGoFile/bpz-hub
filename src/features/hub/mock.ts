@@ -56,6 +56,7 @@ export function createHubMock(): HubApi {
     autoClean: { enabled: true, everyDays: 7, lastRun: now() - DAY * 3 },
     closeToTray: true,
     breakReminderMins: 120,
+    gtaKeep: null,
   };
   let session: T.ActiveSession | null = null;
   const games: T.Game[] = [
@@ -201,6 +202,7 @@ export function createHubMock(): HubApi {
   ];
   let autostartOn = false;
   let slotWatchOn = false;
+  let gtaKeep: string | null = null;
   let dnsCurrent = { servers: ["192.168.1.1"], manual: false };
   let backups: T.ModBackup[] = [{ id: `mods-${now() - DAY * 4}`, created: now() - DAY * 4, size: 3.6 * GB, items: 6 }];
 
@@ -542,11 +544,17 @@ export function createHubMock(): HubApi {
       await wait(200);
       const v = (pairs: [string, string][]) => pairs;
       return {
-        settingsPath: "C:\\Users\\Ray\\Documents\\Rockstar Games\\GTA V\\settings.xml",
+        files: [
+          { which: "fivem" as const, label: "FiveM", path: "C:\\Users\\Ray\\AppData\\Roaming\\CitizenFX\\gta5_settings.xml" },
+          { which: "gta" as const, label: "GTA V", path: "C:\\Users\\Ray\\Documents\\Rockstar Games\\GTA V\\settings.xml" },
+        ],
+        pending: null,
         current: gtaCurrent,
         hasBackup: gtaCurrent !== "balanced",
         gameRunning: false,
+        keep: gtaKeep,
         presets: [
+          { id: "all-normal", name: "All normal", blurb: "Every graphics option on Normal, motion blur off. Clean and steady for RP.", values: v([["TextureQuality", "0"], ["ShadowQuality", "1"], ["MotionBlurStrength", "0.000000"]]) },
           { id: "max-fps", name: "Max FPS", blurb: "Lowest load. For busy RP scenes and older PCs.", values: v([["TextureQuality", "1"], ["ShadowQuality", "1"], ["MSAA", "0"], ["LodScale", "0.700000"]]) },
           { id: "balanced", name: "Balanced", blurb: "Looks good, stays smooth. The safe default.", values: v([["TextureQuality", "2"], ["ShadowQuality", "2"], ["MSAA", "0"], ["LodScale", "0.850000"]]) },
           { id: "pretty", name: "Pretty", blurb: "High everything for screenshots and strong PCs.", values: v([["TextureQuality", "2"], ["ShadowQuality", "3"], ["MSAA", "2"], ["LodScale", "1.000000"]]) },
@@ -556,11 +564,16 @@ export function createHubMock(): HubApi {
     async gtaApply(preset) {
       await wait(300);
       gtaCurrent = preset;
-      return 17;
+      return { changed: 17, files: 2, queued: false };
     },
     async gtaRestore() {
       await wait(200);
       gtaCurrent = "balanced";
+    },
+    async gtaKeep(preset) {
+      await wait(200);
+      gtaKeep = preset;
+      if (preset) gtaCurrent = preset;
     },
     async stats() {
       await wait(60);

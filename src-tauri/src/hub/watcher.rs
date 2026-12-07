@@ -156,6 +156,32 @@ fn fivem_sessions(app: &AppHandle, state: &HubState, memory: &mut Memory, procs:
         }
         _ => {}
     }
+    // "Keep this GTA preset": checked every 30 s while GTA/FiveM is closed
+    // (GTA only reads settings.xml at start, and rewrites it on exit).
+    let preset_name = |id: &str| fivem::gta::PRESETS.iter().find(|p| p.id == id).map(|p| p.name).unwrap_or("Your");
+    // A preset picked while the game was open goes on as soon as it closes
+    // (a few seconds' grace so GTA has finished writing its own copy).
+    if !game_on && memory.tick.is_multiple_of(3) {
+        let pending = state.gta_pending.lock().ok().and_then(|p| p.clone());
+        if let Some(id) = pending {
+            // Files busy or missing: tried again in a few seconds.
+            if fivem::gta::apply_all(&fivem::gta::settings_files(), &super::fivem::gta_backups(state), &id).is_ok() {
+                if let Ok(mut p) = state.gta_pending.lock() {
+                    *p = None;
+                }
+                notify(app, "gta", "good", format!("{} graphics applied", preset_name(&id)), Some("Ready for when you next start FiveM.".into()));
+            }
+        }
+    }
+    if !game_on && memory.tick % 15 == 3 {
+        if let Some(id) = state.settings().gta_keep {
+            if let Ok(fixed) = fivem::gta::keep_all(&fivem::gta::settings_files(), &super::fivem::gta_backups(state), &id) {
+                if fixed > 0 {
+                    notify(app, "gta", "info", format!("{} graphics put back", preset_name(&id)), Some(format!("{fixed} settings had changed. Ready for next time.")));
+                }
+            }
+        }
+    }
     // Get race-ready is undone once GTA has run and closed again.
     if !game_on && memory.race_game_seen {
         memory.race_game_seen = false;

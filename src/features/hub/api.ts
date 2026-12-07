@@ -39,8 +39,10 @@ export interface HubApi {
   fixPlan(): Promise<string[]>;
   fixClose(): Promise<number>;
   gta(): Promise<T.GtaOverview>;
-  gtaApply(preset: string): Promise<number>;
+  gtaApply(preset: string): Promise<T.GtaApplied>;
   gtaRestore(): Promise<void>;
+  /** Keep a preset in place after GTA/FiveM closes (null = stop). */
+  gtaKeep(preset: string | null): Promise<void>;
 
   stats(): Promise<T.StatsSnapshot>;
   statsHistory(): Promise<T.StatsPoint[]>;
@@ -145,6 +147,7 @@ const tauriHub: HubApi = {
   gta: () => call("fivem_gta"),
   gtaApply: (preset) => call("fivem_gta_apply", { preset }),
   gtaRestore: () => call("fivem_gta_restore"),
+  gtaKeep: (preset) => call("fivem_gta_keep", { preset }),
 
   stats: () => call("stats_snapshot"),
   statsHistory: () => call("stats_history"),

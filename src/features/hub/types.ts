@@ -79,6 +79,7 @@ export interface HubSettings {
   autoClean: AutoClean;
   closeToTray: boolean;
   breakReminderMins: number;
+  gtaKeep: string | null;
 }
 
 export interface Player {
@@ -177,12 +178,30 @@ export interface GtaPreset {
   values: [string, string][];
 }
 
+export interface GtaSettingsFile {
+  which: "gta" | "fivem";
+  label: string;
+  path: string;
+}
+
+export interface GtaApplied {
+  changed: number;
+  files: number;
+  /** The game was open: it goes on when the game closes. */
+  queued: boolean;
+}
+
 export interface GtaOverview {
-  settingsPath: string | null;
+  /** FiveM's own copy and GTA's (whichever exist). */
+  files: GtaSettingsFile[];
   current: string | null;
   presets: GtaPreset[];
   hasBackup: boolean;
   gameRunning: boolean;
+  /** Preset kept in place after GTA/FiveM closes, if any. */
+  keep: string | null;
+  /** Preset waiting for the game to close. */
+  pending: string | null;
 }
 
 export interface ProcInfo {

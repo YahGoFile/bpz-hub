@@ -94,6 +94,8 @@ pub struct HubSettings {
     pub close_to_tray: bool,
     /// Nudge after this many minutes of non-stop play (0 = off).
     pub break_reminder_mins: u32,
+    /// GTA preset to keep: put back after GTA/FiveM closes if anything changed it.
+    pub gta_keep: Option<String>,
 }
 
 impl Default for HubSettings {
@@ -116,6 +118,7 @@ impl Default for HubSettings {
             auto_clean: AutoClean::default(),
             close_to_tray: true,
             break_reminder_mins: 0,
+            gta_keep: None,
         }
     }
 }
@@ -158,6 +161,8 @@ pub struct HubState {
     pub running: Mutex<Vec<String>>,
     /// "Tell me when there's a slot": on until a slot opens or it's turned off.
     pub slot_watch: AtomicBool,
+    /// GTA preset picked while the game was open: applied once it closes.
+    pub gta_pending: Mutex<Option<String>>,
 }
 
 impl HubState {
@@ -187,6 +192,7 @@ impl HubState {
             proc_names: Mutex::new((0, HashMap::new())),
             running: Mutex::new(Vec::new()),
             slot_watch: AtomicBool::new(false),
+            gta_pending: Mutex::new(None),
         }
     }
 
