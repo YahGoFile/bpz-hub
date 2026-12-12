@@ -113,6 +113,17 @@ export interface Week {
   perDay: number[];
 }
 
+/** One row in "My servers". */
+export interface ServerRow {
+  id: string;
+  name: string;
+  online: boolean;
+  players: number;
+  maxPlayers: number;
+  pingMs: number | null;
+  main: boolean;
+}
+
 export interface SavedServer {
   id: string;
   name: string;

@@ -8,6 +8,7 @@ import { hub, utcOffset } from "../hub/api";
 import type { FivemOverview, ServerStatus } from "../hub/types";
 import { cleanFivemCache, joinServer } from "./fivemActions";
 import { RaceReady } from "./RaceReady";
+import { MyServers } from "./MyServers";
 import { Badges, Heatmap } from "./InsightsRow";
 import { useApp } from "../../app/appStore";
 
@@ -174,8 +175,8 @@ export function ServerTab() {
     return (
       <Card className="max-w-[720px]">
         <div>
-          <h2 className="text-lg font-semibold">{editing ? "Add another server" : "Add your server"}</h2>
-          <p className="text-[13px] text-mute">Paste any FiveM server's link. Wain Hub reads its real name, then shows players, ping and restarts, and joins you in one click.</p>
+          <h2 className="text-lg font-semibold">{editing ? "Add a server" : "Add your server"}</h2>
+          <p className="text-[13px] text-mute">Paste any FiveM server's link, its cfx.re code or its IP:port. Add as many as you like; each one gets its own Play button.</p>
         </div>
         <AddServer onDone={() => { setEditing(false); void overview.reload(); }} />
         {editing && (
@@ -192,29 +193,7 @@ export function ServerTab() {
 
   return (
     <div className="flex flex-col gap-4">
-      {data.servers.length > 1 && (
-        <div role="radiogroup" aria-label="Saved servers" className="flex flex-wrap items-center gap-2">
-          {data.servers.map((sv) => {
-            const on = sv.id === data.serverCode;
-            return (
-              <span key={sv.id} className={`flex items-center rounded-full border ${on ? "border-acc bg-soft" : "border-line bg-card"}`}>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={on}
-                  onClick={() => !on && void hub.fivemPin(sv.id).then(() => overview.reload()).catch((e) => toast({ tone: "bad", title: "Couldn't switch", body: errorText(e) }))}
-                  className={`h-8 pl-3 pr-2 text-[13px] ${on ? "text-ink" : "text-mute hover:text-ink"}`}
-                >
-                  {sv.name}
-                </button>
-                <button type="button" aria-label={`Forget ${sv.name}`} onClick={() => void hub.fivemForget(sv.id).then(() => overview.reload())} className="pr-2.5 text-faint hover:text-bad">
-                  <X size={13} />
-                </button>
-              </span>
-            );
-          })}
-        </div>
-      )}
+      <MyServers saved={data.servers} main={data.serverCode} stream={stream} onChanged={() => void overview.reload()} onAdd={() => setEditing(true)} />
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         {/* Server card */}
         <Card highlighted={!!s?.online} className="gap-5">

@@ -98,6 +98,40 @@ pub fn open(target: &str) -> Result<()> {
     }
 }
 
+/// Explorer's full path (so a stray explorer.exe elsewhere on PATH can't be picked up).
+pub fn explorer_path() -> PathBuf {
+    let windir = std::env::var_os("WINDIR").map(PathBuf::from).unwrap_or_else(|| PathBuf::from(r"C:\Windows"));
+    windir.join("explorer.exe")
+}
+
+/// The command `open_via_explorer` runs: explorer.exe with the target as its only argument.
+pub fn explorer_command(target: &str) -> Result<(PathBuf, String)> {
+    let t = target.trim();
+    if t.is_empty() || t.contains('"') || t.contains('\n') {
+        return Err(HubError::msg("That link can't be opened."));
+    }
+    Ok((explorer_path(), t.to_string()))
+}
+
+/// Starts something exactly as if it had been double-clicked in Explorer, so the new
+/// program's parent is explorer.exe. FiveM refuses to start when its parent is any other
+/// app ("should be launched directly from the shell or a web browser"), which is what
+/// happened when Wain Hub opened fivem:// links itself.
+pub fn open_via_explorer(target: &str) -> Result<()> {
+    let (exe, arg) = explorer_command(target)?;
+    #[cfg(windows)]
+    {
+        // explorer.exe hands the link to the running shell and exits (often with code 1), so
+        // only a failure to start it at all is an error.
+        std::process::Command::new(&exe).arg(&arg).spawn().map(|_| ()).map_err(|e| HubError::msg(format!("Windows couldn't open {arg}: {e}")))
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (exe, arg);
+        Err(HubError::WindowsOnly)
+    }
+}
+
 #[cfg(any(windows, feature = "win-typecheck"))]
 #[cfg_attr(not(windows), allow(dead_code))]
 fn shell_open(target: &str) -> Result<()> {
@@ -120,6 +154,15 @@ fn shell_open(target: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fivem_links_go_through_explorer() {
+        let (exe, arg) = explorer_command(" fivem://connect/cfx.re/join/qp8k4m ").unwrap();
+        assert!(exe.to_string_lossy().to_ascii_lowercase().ends_with("explorer.exe"));
+        assert_eq!(arg, "fivem://connect/cfx.re/join/qp8k4m");
+        assert!(explorer_command("").is_err());
+        assert!(explorer_command("fivem://x\" & calc").is_err());
+    }
 
     fn proc(name: &str, exe: &str) -> ProcInfo {
         ProcInfo { pid: 1, name: name.into(), exe: Some(exe.into()), cpu: 0.0, memory: 0, protected: false }

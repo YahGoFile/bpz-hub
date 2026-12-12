@@ -34,3 +34,15 @@ export async function joinServer() {
     toast({ tone: "bad", title: "Couldn't join", body: errorText(e) });
   }
 }
+
+/** Press play on any saved server: it becomes the main one and FiveM joins it. */
+export async function playServer(id: string, name: string) {
+  try {
+    await hub.fivemPlay(id);
+    toast({ tone: "good", title: `Joining ${name}`, body: "FiveM is opening. You'll load straight in." });
+    return true;
+  } catch (e) {
+    toast({ tone: "bad", title: "Couldn't join", body: errorText(e) });
+    return false;
+  }
+}

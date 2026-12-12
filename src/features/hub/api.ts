@@ -28,6 +28,10 @@ export interface HubApi {
   fivemPin(id: string): Promise<void>;
   fivemForget(id: string): Promise<void>;
   fivemJoin(): Promise<void>;
+  /** Press play on a saved server: makes it the main one and joins it. */
+  fivemPlay(id: string): Promise<void>;
+  /** Quick status for every saved server. */
+  fivemServers(): Promise<T.ServerRow[]>;
   fivemLaunch(): Promise<void>;
   mods(): Promise<T.ModsOverview>;
   modToggle(id: string, enabled: boolean): Promise<void>;
@@ -134,6 +138,8 @@ const tauriHub: HubApi = {
   fivemPin: (id) => call("fivem_pin", { id }),
   fivemForget: (id) => call("fivem_forget_server", { id }),
   fivemJoin: () => call("fivem_join"),
+  fivemPlay: (id) => call("fivem_play", { id }),
+  fivemServers: () => call("fivem_servers"),
   fivemLaunch: () => call("fivem_launch"),
   mods: () => call("fivem_mods"),
   modToggle: (id, enabled) => call("fivem_mod_toggle", { id, enabled }),

@@ -488,6 +488,22 @@ export function createHubMock(): HubApi {
     async fivemJoin() {
       await wait(200);
     },
+    async fivemPlay(id) {
+      await this.fivemPin(id);
+      await wait(200);
+    },
+    async fivemServers() {
+      await wait(350);
+      return settings.servers.map((sv, i) => ({
+        id: sv.id,
+        name: sv.name,
+        online: i !== 2,
+        players: i === 2 ? 0 : 40 + i * 23,
+        maxPlayers: i === 2 ? 0 : 128,
+        pingMs: i === 2 ? null : 28 + i * 11,
+        main: sv.id === settings.serverCode,
+      }));
+    },
     async fivemLaunch() {
       await wait(200);
     },

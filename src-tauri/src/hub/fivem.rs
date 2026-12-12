@@ -226,13 +226,64 @@ pub fn connect_url(state: &HubState) -> HubResult<String> {
 #[tauri::command(async)]
 pub fn fivem_join(app: tauri::AppHandle) -> HubResult<()> {
     let state = crate::hub::state(&app);
-    process::open(&connect_url(&state)?)
+    process::open_via_explorer(&connect_url(&state)?)
 }
 
 #[tauri::command(async)]
 pub fn fivem_launch() -> HubResult<()> {
     let dir = core_fivem::install_dir().ok_or_else(|| HubError::msg("FiveM isn't installed in the usual place."))?;
-    process::open(&dir.join("FiveM.exe").to_string_lossy())
+    process::open_via_explorer(&dir.join("FiveM.exe").to_string_lossy())
+}
+
+/// Press play: make this saved server the main one and join it straight away.
+#[tauri::command(async)]
+pub fn fivem_play(id: String, app: tauri::AppHandle) -> HubResult<()> {
+    let state = crate::hub::state(&app);
+    let name = state.settings().servers.iter().find(|s| s.id == id).map(|s| s.name.clone()).ok_or_else(|| HubError::msg("That server isn't saved."))?;
+    let target = parse(&id)?;
+    if state.settings().server_code.as_deref() != Some(id.as_str()) {
+        pin(&state, &target, &name)?;
+    }
+    process::open_via_explorer(&target.connect_url())
+}
+
+/// One row in "My servers".
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerRow {
+    pub id: String,
+    pub name: String,
+    pub online: bool,
+    pub players: u32,
+    pub max_players: u32,
+    pub ping_ms: Option<f64>,
+    pub main: bool,
+}
+
+/// Quick status for every saved server, checked side by side.
+#[tauri::command(async)]
+pub fn fivem_servers(app: tauri::AppHandle) -> Vec<ServerRow> {
+    let state = crate::hub::state(&app);
+    let settings = state.settings();
+    let main = settings.server_code.clone();
+    std::thread::scope(|scope| {
+        let jobs: Vec<_> = settings
+            .servers
+            .iter()
+            .map(|sv| {
+                let sv = sv.clone();
+                let main = main.clone();
+                scope.spawn(move || {
+                    let status = parse(&sv.id).ok().and_then(|r| server::fetch(&r, Some(&sv.name)).ok());
+                    match status {
+                        Some(s) => ServerRow { id: sv.id.clone(), name: if s.name.is_empty() { sv.name.clone() } else { s.name.clone() }, online: s.online, players: s.players, max_players: s.max_players, ping_ms: s.ping_ms, main: main.as_deref() == Some(sv.id.as_str()) },
+                        None => ServerRow { id: sv.id.clone(), name: sv.name.clone(), online: false, players: 0, max_players: 0, ping_ms: None, main: main.as_deref() == Some(sv.id.as_str()) },
+                    }
+                })
+            })
+            .collect();
+        jobs.into_iter().filter_map(|j| j.join().ok()).collect()
+    })
 }
 
 #[derive(Serialize)]

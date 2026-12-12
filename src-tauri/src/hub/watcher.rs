@@ -240,7 +240,7 @@ fn server(app: &AppHandle, state: &HubState, memory: &mut Memory) {
             let game_open = process::list(&mut sysinfo::System::new()).iter().any(|p| fivem::is_game_process(&p.name));
             if settings.auto_join && !game_open {
                 if let Ok(url) = super::fivem::connect_url(state) {
-                    let _ = process::open(&url);
+                    let _ = process::open_via_explorer(&url);
                 }
             }
         }
@@ -258,7 +258,7 @@ fn server(app: &AppHandle, state: &HubState, memory: &mut Memory) {
         let game_open = process::list(&mut sysinfo::System::new()).iter().any(|p| fivem::is_game_process(&p.name));
         if settings.auto_join && !game_open {
             if let Ok(url) = super::fivem::connect_url(state) {
-                let _ = process::open(&url);
+                let _ = process::open_via_explorer(&url);
             }
         }
     }
