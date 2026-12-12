@@ -53,6 +53,14 @@ pub fn set_binary(key: &str, name: &str, hex: &str) -> Result<()> {
     cmd::run("reg", &["add", key, "/v", name, "/t", "REG_BINARY", "/d", hex, "/f"]).map(|_| ())
 }
 
+pub fn set_string(key: &str, name: &str, data: &str) -> Result<()> {
+    cmd::run("reg", &["add", key, "/v", name, "/t", "REG_SZ", "/d", data, "/f"]).map(|_| ())
+}
+
+pub fn delete_value(key: &str, name: &str) -> Result<()> {
+    cmd::run("reg", &["delete", key, "/v", name, "/f"]).map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

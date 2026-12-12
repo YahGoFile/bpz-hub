@@ -97,6 +97,10 @@ pub struct HubSettings {
     pub break_reminder_mins: u32,
     /// GTA preset to keep: put back after GTA/FiveM closes if anything changed it.
     pub gta_keep: Option<String>,
+    /// Game boost: while a game runs it gets High priority and the fast graphics card.
+    pub game_boost: bool,
+    /// Games Wain Hub set to the fast graphics card (so turning boost off takes only those back).
+    pub gpu_prefs_set: Vec<String>,
 }
 
 impl Default for HubSettings {
@@ -120,6 +124,8 @@ impl Default for HubSettings {
             close_to_tray: true,
             break_reminder_mins: 0,
             gta_keep: None,
+            game_boost: true,
+            gpu_prefs_set: Vec::new(),
         }
     }
 }

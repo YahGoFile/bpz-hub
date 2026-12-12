@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Gauge, Play, RotateCcw, Zap } from "lucide-react";
+import { Gauge, Play, Rocket, RotateCcw, Zap } from "lucide-react";
 import { Button, Chip, Skeleton } from "../../components/ui";
-import { LoadError, errorText, useLoad } from "../../components/kit";
+import { LoadError, Toggle, errorText, useLoad } from "../../components/kit";
 import { toast } from "../../components/toasts";
 import { hub } from "../hub/api";
 import type { FpsApplied, FpsGame } from "../hub/types";
@@ -15,6 +15,16 @@ function said(g: FpsGame, done: FpsApplied, playing: boolean) {
 /** Pick a game: every graphics setting goes to the fastest option except textures. */
 export function MaxFps() {
   const games = useLoad(() => hub.fpsGames());
+  const settings = useLoad(() => hub.settings());
+  const setBoost = async (on: boolean) => {
+    try {
+      await hub.fpsSetBoost(on);
+      await settings.reload();
+      toast({ tone: "good", title: on ? "Game boost on" : "Game boost off", body: on ? "Your game gets priority the next time it starts." : "Graphics card choices Wain Hub made were taken back." });
+    } catch (e) {
+      toast({ tone: "bad", title: "Couldn't change game boost", body: errorText(e) });
+    }
+  };
   const [busy, setBusy] = useState<string | null>(null);
 
   const run = async (g: FpsGame, play: boolean) => {
@@ -50,6 +60,16 @@ export function MaxFps() {
       <div>
         <h1 className="text-[28px] font-bold leading-tight tracking-tight">Max FPS</h1>
         <p className="text-[13px] text-mute">Pick the game you're about to play. Every graphics setting goes to the fastest option except textures, which stay how you set them. Backed up first, Undo any time.</p>
+      </div>
+      <div className="flex max-w-[1000px] items-start gap-3 rounded-lg border border-line bg-card p-4">
+        <Rocket size={18} className="mt-0.5 text-acc" />
+        <div className="flex-1">
+          <b className="font-semibold">Game boost while playing</b>
+          <p className="text-[13px] text-mute">
+            Whatever game you start gets High priority and the fast graphics card. Only the game itself, never Realtime, and on CPUs with 4 cores or fewer it goes to Above normal so Discord and your mouse never stutter. Priority ends when the game closes.
+          </p>
+        </div>
+        {settings.data && <Toggle on={settings.data.gameBoost} onChange={(v) => void setBoost(v)} label="Game boost while playing" />}
       </div>
       {found.length === 0 && <p className="text-[13px] text-mute">None of these games have saved settings yet. Start one once so it creates them, then come back.</p>}
       <div className="grid max-w-[1000px] grid-cols-1 gap-3 md:grid-cols-2">

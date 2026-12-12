@@ -68,6 +68,99 @@ pub fn running_named<'a>(procs: &'a [ProcInfo], names: &[&str]) -> Vec<&'a ProcI
     procs.iter().filter(|p| names.iter().any(|n| p.name.eq_ignore_ascii_case(n))).collect()
 }
 
+/// Helpers that live in a game's folder but aren't the game (boosting them helps nothing).
+const NOT_THE_GAME: &[&str] = &["launcher", "crash", "report", "easyanticheat", "eac", "battleye", "beservice", "helper", "updater", "setup", "unins", "redist", "vc_", "dxsetup", "webhelper", "overlay"];
+
+/// The processes that are really the game: by exact name, or big (300 MB+)
+/// programs running from the game's folder. Never Windows parts.
+pub fn game_processes<'a>(procs: &'a [ProcInfo], folder: Option<&Path>, names: &[&str]) -> Vec<&'a ProcInfo> {
+    let folder = folder.map(lower).filter(|f| f.len() >= 4);
+    procs
+        .iter()
+        .filter(|p| !p.protected)
+        .filter(|p| {
+            let n = p.name.to_ascii_lowercase();
+            if names.iter().any(|x| n == *x) {
+                return true;
+            }
+            let from_folder = folder.as_ref().is_some_and(|f| p.exe.as_deref().map(lower).is_some_and(|exe| exe.starts_with(f.as_str())));
+            from_folder && p.memory >= 300 * 1024 * 1024 && !NOT_THE_GAME.iter().any(|x| n.contains(x))
+        })
+        .collect()
+}
+
+/// How far to raise a game. High on 6+ cores; Above normal on smaller CPUs so
+/// Discord, audio and the mouse never get starved. Never Realtime.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Boost {
+    High,
+    AboveNormal,
+}
+
+pub fn boost_for(cores: usize) -> Boost {
+    if cores >= 6 { Boost::High } else { Boost::AboveNormal }
+}
+
+/// Raises a running game's priority, only if it's still on Normal (so it never
+/// fights another tool or a choice Ray made). Returns true if it changed.
+/// Ends by itself when the game closes.
+pub fn raise_priority(pid: u32, boost: Boost) -> Result<bool> {
+    #[cfg(windows)]
+    {
+        set_priority(pid, boost)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = (pid, boost);
+        Err(HubError::WindowsOnly)
+    }
+}
+
+#[cfg(any(windows, feature = "win-typecheck"))]
+#[cfg_attr(not(windows), allow(dead_code))]
+fn set_priority(pid: u32, boost: Boost) -> Result<bool> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{
+        ABOVE_NORMAL_PRIORITY_CLASS, GetPriorityClass, HIGH_PRIORITY_CLASS, NORMAL_PRIORITY_CLASS, OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, SetPriorityClass,
+    };
+    // SAFETY: plain Win32 calls on a handle we open and close here.
+    unsafe {
+        let handle = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SET_INFORMATION, 0, pid);
+        if handle.is_null() {
+            return Err(HubError::msg("Windows wouldn't let Wain Hub change that game's priority."));
+        }
+        let current = GetPriorityClass(handle);
+        let changed = if current == NORMAL_PRIORITY_CLASS {
+            let class = match boost {
+                Boost::High => HIGH_PRIORITY_CLASS,
+                Boost::AboveNormal => ABOVE_NORMAL_PRIORITY_CLASS,
+            };
+            SetPriorityClass(handle, class) != 0
+        } else {
+            false
+        };
+        CloseHandle(handle);
+        Ok(changed)
+    }
+}
+
+const GPU_PREFS: &str = r"HKCU\Software\Microsoft\DirectX\UserGpuPreferences";
+
+/// Windows' "Graphics settings > High performance" for one game. Only set when
+/// Ray hasn't chosen anything for it already. Returns true if it was set.
+pub fn prefer_fast_gpu(exe: &Path) -> Result<bool> {
+    let name = exe.to_string_lossy().to_string();
+    if crate::reg::value(GPU_PREFS, &name).is_some() {
+        return Ok(false);
+    }
+    crate::reg::set_string(GPU_PREFS, &name, "GpuPreference=2;").map(|_| true)
+}
+
+/// Undoes `prefer_fast_gpu` (only for exes Wain Hub set).
+pub fn forget_gpu_preference(exe: &str) -> Result<()> {
+    crate::reg::delete_value(GPU_PREFS, exe)
+}
+
 fn lower(path: &Path) -> String {
     path.to_string_lossy().replace('/', "\\").to_ascii_lowercase()
 }
@@ -154,6 +247,27 @@ fn shell_open(target: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn picks_the_real_game_not_its_helpers() {
+        let big = 2 * 1024 * 1024 * 1024;
+        let mut procs = vec![
+            ProcInfo { memory: big, ..proc("FortniteClient-Win64-Shipping.exe", r"D:\Epic Games\Fortnite\FortniteGame\Binaries\Win64\FortniteClient-Win64-Shipping.exe") },
+            ProcInfo { memory: big, ..proc("EasyAntiCheat_EOS.exe", r"D:\Epic Games\Fortnite\EasyAntiCheat\EasyAntiCheat_EOS.exe") },
+            ProcInfo { memory: 20 * 1024 * 1024, ..proc("CrashReportClient.exe", r"D:\Epic Games\Fortnite\Engine\CrashReportClient.exe") },
+            ProcInfo { memory: big, ..proc("chrome.exe", r"C:\Program Files\Google\Chrome\chrome.exe") },
+            ProcInfo { memory: big, protected: true, ..proc("explorer.exe", r"C:\Windows\explorer.exe") },
+            ProcInfo { memory: 10, ..proc("FiveM_b3095_GTAProcess.exe", r"C:\Users\R\AppData\Local\FiveM\FiveM_b3095_GTAProcess.exe") },
+        ];
+        let picked = game_processes(&procs, Some(Path::new(r"D:\Epic Games\Fortnite")), &[]);
+        assert_eq!(picked.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), ["FortniteClient-Win64-Shipping.exe"]);
+        let by_name = game_processes(&procs, None, &["fivem_b3095_gtaprocess.exe", "explorer.exe"]);
+        assert_eq!(by_name.len(), 1, "named works at any size, Windows parts never");
+        procs.clear();
+        assert!(game_processes(&procs, Some(Path::new("")), &[]).is_empty());
+        assert_eq!(boost_for(4), Boost::AboveNormal);
+        assert_eq!(boost_for(8), Boost::High);
+    }
 
     #[test]
     fn fivem_links_go_through_explorer() {

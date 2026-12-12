@@ -99,6 +99,7 @@ pub fn run() {
             hub::fps::fps_apply,
             hub::fps::fps_restore,
             hub::fps::fps_boost_play,
+            hub::fps::fps_set_boost,
             hub::fivem::fivem_servers,
             hub::fivem::fivem_gta_keep,
             hub::fivem::fivem_slot_watching,

@@ -57,6 +57,8 @@ export function createHubMock(): HubApi {
     closeToTray: true,
     breakReminderMins: 120,
     gtaKeep: null,
+    gameBoost: true,
+    gpuPrefsSet: [],
   };
   let session: T.ActiveSession | null = null;
   const games: T.Game[] = [
@@ -512,6 +514,9 @@ export function createHubMock(): HubApi {
       await wait(300);
       const g = fpsGames.find((x) => x.id === id);
       if (g) g.applied = false;
+    },
+    async fpsSetBoost(on) {
+      settings.gameBoost = on;
     },
     async fpsBoostPlay(id) {
       return this.fpsApply(id);

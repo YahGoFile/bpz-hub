@@ -80,6 +80,8 @@ export interface HubSettings {
   closeToTray: boolean;
   breakReminderMins: number;
   gtaKeep: string | null;
+  gameBoost: boolean;
+  gpuPrefsSet: string[];
 }
 
 export interface Player {

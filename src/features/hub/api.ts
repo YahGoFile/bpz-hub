@@ -33,6 +33,8 @@ export interface HubApi {
   fpsRestore(id: string): Promise<void>;
   /** Max FPS, then start the game. */
   fpsBoostPlay(id: string): Promise<T.FpsApplied>;
+  /** Game boost on/off (off also takes back the graphics card choices). */
+  fpsSetBoost(on: boolean): Promise<void>;
   /** Press play on a saved server: makes it the main one and joins it. */
   fivemPlay(id: string): Promise<void>;
   /** Quick status for every saved server. */
@@ -147,6 +149,7 @@ const tauriHub: HubApi = {
   fpsApply: (id) => call("fps_apply", { id }),
   fpsRestore: (id) => call("fps_restore", { id }),
   fpsBoostPlay: (id) => call("fps_boost_play", { id }),
+  fpsSetBoost: (on) => call("fps_set_boost", { on }),
   fivemPlay: (id) => call("fivem_play", { id }),
   fivemServers: () => call("fivem_servers"),
   fivemLaunch: () => call("fivem_launch"),

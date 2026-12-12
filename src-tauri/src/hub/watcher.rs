@@ -24,6 +24,8 @@ struct Memory {
     last_spike_alert: HashMap<String, i64>,
     next_server_poll: i64,
     last_break_nudge: i64,
+    /// Game processes already raised (or that refused), by pid.
+    boosted: std::collections::HashSet<u32>,
 }
 
 pub fn start(app: AppHandle) {
@@ -40,6 +42,7 @@ pub fn start(app: AppHandle) {
                     let procs = process::list(&mut sys);
                     games(&main, &state, &mut memory, &procs);
                     fivem_sessions(&main, &state, &mut memory, &procs);
+                    game_boost(&state, &mut memory, &procs, physical_cores());
                     publish_running(&main, &state, &memory);
                     break_reminder(&main, &state, &mut memory);
                 }
@@ -132,6 +135,45 @@ fn games(app: &AppHandle, state: &HubState, memory: &mut Memory, procs: &[proces
             }
             _ => {}
         }
+    }
+}
+
+/// Game boost: the game itself (never anything else) gets High priority, or
+/// Above normal on small CPUs, plus the fast graphics card. Priority ends by
+/// itself when the game closes.
+fn game_boost(state: &HubState, memory: &mut Memory, procs: &[process::ProcInfo], cores: usize) {
+    let alive: std::collections::HashSet<u32> = procs.iter().map(|p| p.pid).collect();
+    memory.boosted.retain(|pid| alive.contains(pid));
+    let settings = state.settings();
+    if !settings.game_boost {
+        return;
+    }
+    let games = state.games.lock().map(|g| g.clone()).unwrap_or_default();
+    let mut targets: Vec<&process::ProcInfo> = Vec::new();
+    for game in games.iter().filter(|g| memory.games_running.contains_key(&g.id)) {
+        targets.extend(process::game_processes(procs, Some(&game.install_dir), &[]));
+    }
+    let named: Vec<&str> = bpz_core::games::fps::PROFILES.iter().flat_map(|p| p.procs.iter().copied()).filter(|n| !n.contains("launcher") && *n != "javaw.exe").collect();
+    targets.extend(process::game_processes(procs, None, &named));
+    targets.extend(procs.iter().filter(|p| fivem::is_game_process(&p.name)));
+    let boost = process::boost_for(cores.max(1));
+    let mut new_gpu = Vec::new();
+    for p in targets {
+        if !memory.boosted.insert(p.pid) {
+            continue;
+        }
+        let _ = process::raise_priority(p.pid, boost);
+        if let Some(exe) = &p.exe {
+            let key = exe.to_string_lossy().to_string();
+            if !settings.gpu_prefs_set.contains(&key) && process::prefer_fast_gpu(exe).unwrap_or(false) {
+                new_gpu.push(key);
+            }
+        }
+    }
+    if !new_gpu.is_empty() {
+        let mut s = state.settings();
+        s.gpu_prefs_set.extend(new_gpu);
+        let _ = state.save_settings(s);
     }
 }
 
@@ -365,4 +407,9 @@ fn smart_mix(app: AppHandle) {
         }
         std::thread::sleep(Duration::from_millis(250));
     }
+}
+
+/// Real CPU cores (not threads), for how far game boost goes.
+fn physical_cores() -> usize {
+    sysinfo::System::physical_core_count().unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get() / 2).unwrap_or(4))
 }

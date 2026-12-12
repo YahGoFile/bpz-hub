@@ -135,3 +135,17 @@ pub fn fps_boost_play(id: String, app: tauri::AppHandle) -> HubResult<FpsApplied
     super::games::games_launch(game.id, app)?;
     Ok(done)
 }
+
+/// Turns game boost on or off. Off also takes back the graphics card choices Wain Hub made.
+#[tauri::command(async)]
+pub fn fps_set_boost(on: bool, app: tauri::AppHandle) -> HubResult<()> {
+    let state = super::state(&app);
+    let mut settings = state.settings();
+    settings.game_boost = on;
+    if !on {
+        for exe in std::mem::take(&mut settings.gpu_prefs_set) {
+            let _ = process::forget_gpu_preference(&exe);
+        }
+    }
+    state.save_settings(settings)
+}
