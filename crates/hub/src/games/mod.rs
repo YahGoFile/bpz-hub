@@ -1,6 +1,7 @@
 //! Game library: Steam + Epic + games Ray adds himself.
 
 pub mod epic;
+pub mod fps;
 pub mod pick;
 pub mod profiles;
 pub mod steam;

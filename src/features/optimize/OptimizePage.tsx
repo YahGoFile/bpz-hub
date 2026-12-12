@@ -2,6 +2,7 @@ import { Tabs } from "../../components/ui";
 import { useApp } from "../../app/appStore";
 import { SpaceFinderPage } from "../space-finder/SpaceFinderPage";
 import { useSpaceFinder } from "../space-finder/store";
+import { MaxFps } from "./MaxFps";
 import { PowerPlans } from "./PowerPlans";
 import { StartupApps } from "./StartupApps";
 import { Tweaks } from "./Tweaks";
@@ -14,6 +15,7 @@ export function OptimizePage() {
       <div>
         <Tabs
           items={[
+            { id: "fps", label: "Max FPS" },
             { id: "space", label: "Space Finder" },
             { id: "startup", label: "Startup apps" },
             { id: "power", label: "Power plan" },
@@ -24,7 +26,9 @@ export function OptimizePage() {
           onChange={setOptimizeTab}
         />
       </div>
-      {optimizeTab === "space" ? (
+      {optimizeTab === "fps" ? (
+        <MaxFps />
+      ) : optimizeTab === "space" ? (
         <SpaceFinderPage />
       ) : optimizeTab === "startup" ? (
         <StartupApps />

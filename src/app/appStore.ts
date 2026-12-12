@@ -3,7 +3,7 @@ import type { RouteId } from "./routes";
 import { DEFAULT_CROSSHAIR, cleanCrosshair, cleanLook, cleanPresets, nextPreset, type Crosshair, type CrosshairLook, type CrosshairPreset } from "./crosshairs";
 
 export type ThemeId = "ice" | "redline" | "mono" | "vibrant" | "toxic" | "ember" | "violet";
-export type OptimizeTab = "space" | "startup" | "power" | "tweaks" | "history";
+export type OptimizeTab = "space" | "fps" | "startup" | "power" | "tweaks" | "history";
 
 interface Saved {
   theme: ThemeId;

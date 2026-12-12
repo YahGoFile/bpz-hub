@@ -203,6 +203,13 @@ export function createHubMock(): HubApi {
   let autostartOn = false;
   let slotWatchOn = false;
   let gtaKeep: string | null = null;
+  const fpsGames = [
+    { id: "gta", name: "GTA V and FiveM", blurb: "Every setting turned down for the most FPS, except textures: those stay as you set them.", found: true, applied: false, hasBackup: true, running: false, libraryId: "steam:271590" },
+    { id: "fortnite", name: "Fortnite", blurb: "Shadows, effects, post processing and grass off, view distance Medium, no frame cap. Textures untouched.", found: true, applied: false, hasBackup: false, running: false, libraryId: "epic:Fortnite" },
+    { id: "apex", name: "Apex Legends", blurb: "Sun shadows, ambient occlusion, volumetric light, decals and V-Sync off. Texture budget untouched.", found: false, applied: false, hasBackup: false, running: false, libraryId: null },
+    { id: "rocket-league", name: "Rocket League", blurb: "V-Sync, motion blur, shadows, bloom and the other effects off. Texture detail untouched.", found: true, applied: true, hasBackup: true, running: false, libraryId: null },
+    { id: "minecraft", name: "Minecraft (Java)", blurb: "Fast graphics, 8 chunk render distance, smooth lighting, clouds and V-Sync off. Resource packs untouched.", found: false, applied: false, hasBackup: false, running: false, libraryId: null },
+  ];
   let dnsCurrent = { servers: ["192.168.1.1"], manual: false };
   let backups: T.ModBackup[] = [{ id: `mods-${now() - DAY * 4}`, created: now() - DAY * 4, size: 3.6 * GB, items: 6 }];
 
@@ -487,6 +494,27 @@ export function createHubMock(): HubApi {
     },
     async fivemJoin() {
       await wait(200);
+    },
+    async fpsGames() {
+      await wait(300);
+      return fpsGames.map((g) => ({ ...g }));
+    },
+    async fpsApply(id) {
+      await wait(400);
+      const g = fpsGames.find((x) => x.id === id);
+      if (!g?.found) throw new Error("Couldn't find its settings. Start the game once so it creates them, then try again.");
+      const changed = g.applied ? 0 : 9;
+      g.applied = true;
+      g.hasBackup = g.hasBackup || changed > 0;
+      return { changed, queued: false };
+    },
+    async fpsRestore(id) {
+      await wait(300);
+      const g = fpsGames.find((x) => x.id === id);
+      if (g) g.applied = false;
+    },
+    async fpsBoostPlay(id) {
+      return this.fpsApply(id);
     },
     async fivemPlay(id) {
       await this.fivemPin(id);

@@ -5,6 +5,7 @@
 pub mod apps;
 pub mod audio;
 pub mod fivem;
+pub mod fps;
 pub mod games;
 pub mod net;
 pub mod optimize;

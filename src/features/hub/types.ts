@@ -113,6 +113,23 @@ export interface Week {
   perDay: number[];
 }
 
+/** A game on the Optimize page's Max FPS tab. */
+export interface FpsGame {
+  id: string;
+  name: string;
+  blurb: string;
+  found: boolean;
+  applied: boolean;
+  hasBackup: boolean;
+  running: boolean;
+  libraryId: string | null;
+}
+
+export interface FpsApplied {
+  changed: number;
+  queued: boolean;
+}
+
 /** One row in "My servers". */
 export interface ServerRow {
   id: string;

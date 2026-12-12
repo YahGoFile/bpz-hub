@@ -34,9 +34,10 @@ pub const PRESETS: &[Preset] = &[
     Preset {
         id: "max-fps",
         name: "Max FPS",
-        blurb: "Lowest load. For busy RP scenes and older PCs.",
+        blurb: "Every setting turned down for the most FPS, except textures: those stay as you set them.",
         values: &[
-            ("TextureQuality", "1"), ("ShaderQuality", "0"), ("ShadowQuality", "1"), ("ReflectionQuality", "0"), ("ReflectionMSAA", "0"),
+            // No TextureQuality on purpose: textures cost video memory, not FPS, and low ones look awful.
+            ("ShaderQuality", "0"), ("ShadowQuality", "1"), ("ReflectionQuality", "0"), ("ReflectionMSAA", "0"),
             ("SSAO", "0"), ("AnisotropicFiltering", "4"), ("MSAA", "0"), ("FXAA", "1"), ("GrassQuality", "0"), ("ParticleQuality", "0"),
             ("WaterQuality", "0"), ("PostFX", "0"), ("Tessellation", "0"), ("LodScale", "0.700000"), ("PedLodBias", "0.000000"),
             ("VehicleLodBias", "0.000000"), ("CityDensity", "0.600000"), ("PedVarietyMultiplier", "0.600000"),
@@ -77,6 +78,11 @@ pub const PRESETS: &[Preset] = &[
 
 /// Documents\Rockstar Games\GTA V\settings.xml (also under OneDrive).
 pub fn settings_path() -> Option<PathBuf> {
+    documents_dirs().into_iter().map(|d| d.join("Rockstar Games\\GTA V\\settings.xml")).find(|p| p.is_file())
+}
+
+/// Every place Documents might be: where Windows says, then the usual spots.
+pub fn documents_dirs() -> Vec<PathBuf> {
     let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
     // Where Windows really keeps Documents (moved drives, OneDrive backup).
     let shell = crate::reg::value(r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders", "Personal").map(|p| PathBuf::from(expand_env(&p)));
@@ -84,7 +90,7 @@ pub fn settings_path() -> Option<PathBuf> {
     if let Some(home) = &home {
         docs.extend(["Documents", "OneDrive\\Documents", "OneDrive\\Dokumente"].iter().map(|d| home.join(d)));
     }
-    docs.into_iter().map(|d| d.join("Rockstar Games\\GTA V\\settings.xml")).find(|p| p.is_file())
+    docs
 }
 
 /// FiveM's own copy of the GTA graphics settings. FiveM ignores the one in
@@ -258,6 +264,14 @@ mod tests {
 
     const XML: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Settings>\n  <graphics>\n    <TextureQuality value=\"2\" />\n    <MSAA value=\"4\" />\n    <LodScale value=\"1.000000\" />\n    <DoF value=\"true\" />\n  </graphics>\n</Settings>\n";
 
+    #[test]
+    fn max_fps_never_touches_textures() {
+        let (out, _) = apply_to(XML, preset("max-fps").values);
+        assert_eq!(get(&out, "TextureQuality").as_deref(), Some("2"));
+        assert_eq!(get(&out, "MSAA").as_deref(), Some("0"));
+        assert!(preset("max-fps").values.iter().all(|(n, _)| *n != "TextureQuality"));
+    }
+
     fn preset(id: &str) -> &'static Preset {
         PRESETS.iter().find(|p| p.id == id).unwrap()
     }
@@ -333,8 +347,8 @@ mod tests {
     #[test]
     fn applies_only_existing_settings() {
         let (out, changed) = apply_to(XML, preset("max-fps").values);
-        assert_eq!(changed, 4);
-        assert_eq!(get(&out, "TextureQuality").as_deref(), Some("1"));
+        assert_eq!(changed, 3);
+        assert_eq!(get(&out, "TextureQuality").as_deref(), Some("2"), "textures are left as they were");
         assert_eq!(get(&out, "LodScale").as_deref(), Some("0.700000"));
         assert!(!out.contains("ShaderQuality"), "never adds new settings");
         assert_eq!(detect(&out), Some("max-fps"));

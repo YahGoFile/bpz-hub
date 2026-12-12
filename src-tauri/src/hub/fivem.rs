@@ -434,7 +434,7 @@ pub struct GtaOverview {
     pub pending: Option<String>,
 }
 
-fn game_running() -> bool {
+pub fn game_running() -> bool {
     process::list(&mut sysinfo::System::new()).iter().any(|p| core_fivem::is_game_process(&p.name))
 }
 

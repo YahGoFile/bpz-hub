@@ -28,6 +28,11 @@ export interface HubApi {
   fivemPin(id: string): Promise<void>;
   fivemForget(id: string): Promise<void>;
   fivemJoin(): Promise<void>;
+  fpsGames(): Promise<T.FpsGame[]>;
+  fpsApply(id: string): Promise<T.FpsApplied>;
+  fpsRestore(id: string): Promise<void>;
+  /** Max FPS, then start the game. */
+  fpsBoostPlay(id: string): Promise<T.FpsApplied>;
   /** Press play on a saved server: makes it the main one and joins it. */
   fivemPlay(id: string): Promise<void>;
   /** Quick status for every saved server. */
@@ -138,6 +143,10 @@ const tauriHub: HubApi = {
   fivemPin: (id) => call("fivem_pin", { id }),
   fivemForget: (id) => call("fivem_forget_server", { id }),
   fivemJoin: () => call("fivem_join"),
+  fpsGames: () => call("fps_games"),
+  fpsApply: (id) => call("fps_apply", { id }),
+  fpsRestore: (id) => call("fps_restore", { id }),
+  fpsBoostPlay: (id) => call("fps_boost_play", { id }),
   fivemPlay: (id) => call("fivem_play", { id }),
   fivemServers: () => call("fivem_servers"),
   fivemLaunch: () => call("fivem_launch"),
